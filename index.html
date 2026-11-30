@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crick | Siti web su misura</title>
+  <meta name="description" content="Siti web disegnati sulla tua attività, pronti in circa una settimana. Chiamami o scrivimi per parlarne.">
+  <!-- anteprima del link (email, WhatsApp, social) -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:title" content="Crick | Siti web su misura">
+  <meta property="og:description" content="Basta siti tutti uguali. Siti disegnati sulla tua attività, pronti in circa una settimana.">
+  <meta property="og:url" content="https://crickweb.it/">
+  <meta property="og:image" content="https://crickweb.it/og.jpg?v=4">
+  <link rel="canonical" href="https://crickweb.it/">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:site_name" content="Crick">
+  <meta property="og:image:alt" content="Crick, siti web su misura: Basta siti tutti uguali.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <meta name="theme-color" content="#121318">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3CradialGradient id='g' cx='30%25' cy='24%25' r='85%25'%3E%3Cstop offset='0' stop-color='%23F6C29E'/%3E%3Cstop offset='.42' stop-color='%23D9653B'/%3E%3Cstop offset='1' stop-color='%235B68C9'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='16' fill='url(%23g)'/%3E%3Cpath d='M21.35 11.18A7.2 7.2 0 1 0 21.35 20.82' fill='none' stroke='%23F4EEE2' stroke-width='3.1' stroke-linecap='round'/%3E%3Ccircle cx='22.9' cy='16' r='1.9' fill='%23F4EEE2'/%3E%3C/svg%3E">
+  <script>
+    /* animazioni attive solo se il visitatore non ha chiesto di ridurle */
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.classList.add("motion");
+      setTimeout(function () { document.documentElement.classList.add("motion-ready"); }, 4000);
+    }
+  </script>
+  <link rel="preload" href="fonts/BricolageGrotesque-normal-1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/InstrumentSerif-italic-3.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts.css?v=48">
+  <link rel="stylesheet" href="vendor/lenis.css">
+  <link rel="stylesheet" href="style.css?v=65">
+</head>
+<body>
+
+<!-- schermata iniziale -->
+<div class="loader" id="loader" aria-hidden="true">
+  <i class="ld-glow"></i>
+  <i class="ld-grain"></i>
+  <div class="ld-center"><span class="ld-word" id="ld-word"><span>C</span><span>r</span><span>i</span><span>c</span><span>k</span></span></div>
+</div>
+
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Torna all'inizio"><svg class="brand-ico" viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="crick-g" cx="30%" cy="24%" r="85%"><stop offset="0" stop-color="#F6C29E"/><stop offset=".42" stop-color="#D9653B"/><stop offset="1" stop-color="#5B68C9"/></radialGradient></defs><circle cx="16" cy="16" r="16" fill="url(#crick-g)"/><path d="M21.35 11.18A7.2 7.2 0 1 0 21.35 20.82" fill="none" stroke="#F4EEE2" stroke-width="3.1" stroke-linecap="round"/><circle cx="22.9" cy="16" r="1.9" fill="#F4EEE2"/></svg><span class="brand-name">Crick</span></a>
+  <nav aria-label="Sezioni">
+    <a href="#esempi">Esempi</a>
+    <a href="#metodo">Come lavoro</a>
+    <a href="#domande">Domande</a>
+    <a class="nav-cta" href="#contatti">Contattami</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <canvas class="liquid" id="liquid" aria-hidden="true"></canvas>
+    <div class="hero-inner">
+      <h1 class="hero-title" id="hero-title">
+        <span class="ht-line">Basta siti</span>
+        <span class="ht-line ht-mid">tutti</span>
+        <span class="ht-line">uguali.</span>
+      </h1>
+      <div class="hero-foot">
+        <p class="hero-lead">Disegno e costruisco siti su misura per ristoranti, studi, negozi e palestre. Ogni attività ha i suoi colori, i suoi caratteri e la sua struttura.</p>
+        <div class="hero-actions">
+          <a class="btn btn-paper" href="#contatti">Contattami</a>
+          <a class="btn-line" href="#esempi" data-cursor="Guarda">Guarda gli esempi</a>
+        </div>
+      </div>
+      <p class="hero-scroll" aria-hidden="true"><span></span>Scorri</p>
+    </div>
+  </section>
+
+  <!-- ESEMPI: mirino fisso, striscia di foto che scorre sotto (come ORYZO) -->
+  <section class="works" id="esempi" aria-label="Esempi di siti">
+    <div class="works-pin">
+      <div class="vf-glow" aria-hidden="true"></div>
+      <p class="vf-name" aria-hidden="true"><span id="vf-name" data-text="Forno Rosso">Forno Rosso</span></p>
+
+      <div class="vf-track" id="vf-track">
+        <figure class="vf-card" style="--pb:#2A1814;--pi:#F6EADB;--pa:#E2452B;--pf:'Fraunces',serif;--pw:800;--pg:#E2452B;--pn:#EE6A4F" data-name="Forno Rosso" data-kind="Pizzeria">
+          <img src="img/pizza.jpg" alt="Pizza napoletana con mozzarella e basilico">
+          <figcaption><b>Forno Rosso</b><span>Pizza napoletana, cotta a legna dal 1987.</span><ul><li>Prenotazione tavoli</li><li>Menù aggiornabile</li><li>Asporto</li></ul></figcaption>
+        </figure>
+        <figure class="vf-card" style="--pb:#0E5E66;--pi:#EAF7F8;--pa:#7FE0E5;--pf:'Manrope',sans-serif;--pw:700;--pg:#1FA7B0;--pn:#7FE0E5" data-name="Studio Bianchi" data-kind="Studio dentistico">
+          <img src="img/dentista.jpg" alt="Sala di uno studio dentistico luminoso">
+          <figcaption><b>Studio Bianchi</b><span>Prima visita in 48 ore, con preventivo chiaro.</span><ul><li>Visite online</li><li>Promemoria SMS</li><li>Pagamento a rate</li></ul></figcaption>
+        </figure>
+        <figure class="vf-card" style="--pb:#E8D3CE;--pi:#20201F;--pa:#20201F;--pf:'Italiana',serif;--pw:400;--pg:#D9A0A0;--pn:#F0DCD6" data-name="Atelier Nove" data-kind="Boutique">
+          <img src="img/boutique.jpg" alt="Modella con un completo giallo">
+          <figcaption><b>Atelier Nove</b><span>Abiti cuciti a Firenze, in pochi pezzi.</span><ul><li>Negozio online</li><li>Appuntamenti in atelier</li><li>Reso gratuito</li></ul></figcaption>
+        </figure>
+        <figure class="vf-card" style="--pb:#121212;--pi:#F2F2F2;--pa:#F5E10A;--pf:'Anton',sans-serif;--pw:400;--pg:#C9B400;--pn:#F5E10A" data-name="Ferro Gym" data-kind="Palestra">
+          <img src="img/palestra.jpg" alt="Atleta che solleva un bilanciere">
+          <figcaption><b>Ferro Gym</b><span>Aperti dalle 6. Niente scuse.</span><ul><li>Prenota il corso</li><li>Prova gratuita</li><li>Abbonamenti online</li></ul></figcaption>
+        </figure>
+        <figure class="vf-card" style="--pb:#2F4A32;--pi:#F1EAD0;--pa:#E8C766;--pf:'Young Serif',serif;--pw:400;--pg:#5E8C4A;--pn:#E8C766" data-name="Le Querce" data-kind="Agriturismo">
+          <img src="img/agriturismo.jpg" alt="Vigneto con un calice di vino rosso">
+          <figcaption><b>Le Querce</b><span>Sei camere tra le vigne delle Langhe.</span><ul><li>Date libere in tempo reale</li><li>Cena su prenotazione</li><li>Esperienze</li></ul></figcaption>
+        </figure>
+      </div>
+
+      <div class="vf-frame" aria-hidden="true">
+        <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+        <span class="vf-tag" id="vf-tag">Pizzeria</span>
+        <span class="vf-size" id="vf-size"></span>
+        <span class="vf-swipe" id="vf-swipe">Scorri <b>→</b></span>
+      </div>
+      <div class="vf-flash" id="vf-flash" aria-hidden="true"></div>
+
+      <div class="vf-side">
+        <h2>Cinque attività, cinque siti diversi.</h2>
+        <div class="vf-now" aria-hidden="true">
+          <p class="vf-title" id="vf-title">Pizza napoletana, cotta a legna dal 1987.</p>
+          <ul class="vf-feats" id="vf-feats"><li>Prenotazione tavoli</li><li>Menù aggiornabile</li><li>Asporto</li></ul>
+        </div>
+      </div>
+      <div class="vf-meta" aria-hidden="true">
+        <p class="vf-count"><span id="vf-count">1</span> / 5</p>
+        <ol class="vf-list" id="vf-list"><li class="on">Pizzeria</li><li>Studio dentistico</li><li>Boutique</li><li>Palestra</li><li>Agriturismo</li></ol>
+      </div>
+      <p class="works-note">Attività inventate, create come esempio.</p>
+    </div>
+  </section>
+
+<!-- NASTRO -->
+  <section class="marquee" aria-label="Per chi lavoro">
+    <div class="mq-band">
+      <div class="mq-track" id="mq-track">
+        <p class="mq-set">
+          <span>Ristoranti</span><svg class="mq-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1v18M1 10h18M3.6 3.6l12.8 12.8M16.4 3.6L3.6 16.4"/></svg>
+          <span class="mq-out">Studi medici</span><svg class="mq-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1v18M1 10h18M3.6 3.6l12.8 12.8M16.4 3.6L3.6 16.4"/></svg>
+          <span>Negozi</span><svg class="mq-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1v18M1 10h18M3.6 3.6l12.8 12.8M16.4 3.6L3.6 16.4"/></svg>
+          <span class="mq-out">Palestre</span><svg class="mq-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1v18M1 10h18M3.6 3.6l12.8 12.8M16.4 3.6L3.6 16.4"/></svg>
+          <span>Hotel e B&amp;B</span><svg class="mq-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1v18M1 10h18M3.6 3.6l12.8 12.8M16.4 3.6L3.6 16.4"/></svg>
+          <span class="mq-out">Artigiani</span><svg class="mq-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1v18M1 10h18M3.6 3.6l12.8 12.8M16.4 3.6L3.6 16.4"/></svg>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- METODO: schede che si impilano -->
+  <section class="method" id="metodo">
+    <div class="method-head">
+      <h2>Come lavoriamo insieme</h2>
+      <p class="method-lead"><span class="ml-who ml-you">Tu</span> mi racconti la tua attività. <span class="ml-who ml-me">Io</span> penso a tutto il resto.</p>
+      <p class="method-pill"><span class="live-dot" aria-hidden="true"></span>Sito pronto in circa una settimana</p>
+    </div>
+    <ol class="stack">
+      <li class="card" style="--cb:radial-gradient(130% 150% at 88% 0%, #D9653B 0%, #3B1C14 62%);--ci:#F4EEE2"><span class="card-n">1</span><div><h3>Ci sentiamo</h3><p>30 minuti in chiamata: mi racconti l'attività, i tuoi clienti e cosa deve fare il sito.</p></div></li>
+      <li class="card" style="--cb:radial-gradient(130% 150% at 88% 0%, #6C7BD9 0%, #14203B 62%);--ci:#F4EEE2"><span class="card-n">2</span><div><h3>Fissiamo il prezzo</h3><p>Ricevi un prezzo chiuso e scritto, senza sorprese. Con l'acconto si parte.</p></div></li>
+      <li class="card" style="--cb:radial-gradient(130% 150% at 88% 0%, #C9A86A 0%, #3A2C12 62%);--ci:#F4EEE2"><span class="card-n">3</span><div><h3>Al resto penso io</h3><p>Disegno e costruisco il sito da solo: testi, foto e animazioni. Se hai foto tue, mandamele e le inserisco.</p></div></li>
+      <li class="card" style="--cb:radial-gradient(130% 150% at 88% 0%, #FFFFFF 0%, #E9DFC8 70%);--ci:#121318"><span class="card-n">4</span><div><h3>Lo approvi e va online</h3><p>In circa una settimana vedi il sito finito. Lo approvi, sistemo gli ultimi dettagli e lo pubblico.</p></div></li>
+    </ol>
+  </section>
+
+  <!-- FAQ -->
+  <section class="block" id="domande">
+    <div class="faq-layout">
+      <div class="faq-side">
+        <h2>Domande frequenti</h2>
+        <p>Non trovi la tua? Chiedimela in chiamata.</p>
+      </div>
+      <div class="faq">
+        <details><summary>Quanto costa un sito?</summary><p>Dipende da pagine e funzioni. Dopo la chiamata ricevi un prezzo chiuso, scritto, prima di iniziare. Nessuna sorpresa a lavoro finito.</p></details>
+        <details><summary>Quanto tempo ci vuole?</summary><p>Di solito circa una settimana dalla chiamata. Per un negozio online o prenotazioni complesse può servire qualche giorno in più: i tempi esatti li fissiamo insieme al prezzo.</p></details>
+        <details><summary>Non ho foto né testi. È un problema?</summary><p>No. I testi li scrivo io partendo da quello che mi racconti in chiamata, e le foto le scelgo io. Se hai foto del locale, dei prodotti o del team, mandamele: le inserisco volentieri, perché rendono il sito più vero.</p></details>
+        <details><summary>Potrò modificare il sito da solo?</summary><p>Sì, se ti serve. Ti preparo un pannello semplice per cambiare testi, orari e foto, e ti mostro come usarlo.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHIUSURA -->
+  <section class="finale" id="contatti">
+    <p class="finale-line" id="finale-line">Contattami qui.</p>
+    <p class="finale-sub"><span class="live-dot" aria-hidden="true"></span><span id="c-status">Rispondo entro un giorno lavorativo.</span></p>
+    <div class="contact">
+      <a class="contact-btn c-wa" id="c-wa" href="https://wa.me/393383547763" target="_blank" rel="noopener">
+        <span class="c-bg" aria-hidden="true"><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="grain"></i></span>
+        <span class="c-ico" aria-hidden="true">
+          <svg class="ico ico-chat" viewBox="0 0 64 64">
+            <path class="shade" transform="translate(3.5 3.5)" d="M20 9h24a14 14 0 0 1 14 14v7a14 14 0 0 1-14 14H28l-11 9.5V43.4A14 14 0 0 1 6 30v-7A14 14 0 0 1 20 9z"/>
+            <path class="body" d="M20 9h24a14 14 0 0 1 14 14v7a14 14 0 0 1-14 14H28l-11 9.5V43.4A14 14 0 0 1 6 30v-7A14 14 0 0 1 20 9z"/>
+            <g class="dots"><circle cx="21" cy="26.5" r="3.6"/><circle cx="32" cy="26.5" r="3.6"/><circle cx="43" cy="26.5" r="3.6"/></g>
+          </svg>
+        </span>
+        <span class="c-txt"><b>WhatsApp</b></span>
+        <span class="c-hint" aria-hidden="true">Apri la chat</span>
+      </a>
+      <a class="contact-btn c-ig" id="c-ig" href="https://www.instagram.com/cristian_casaretti/" target="_blank" rel="noopener">
+        <span class="c-bg" aria-hidden="true"><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="grain"></i></span>
+        <span class="c-ico" aria-hidden="true">
+          <svg class="ico ico-cam" viewBox="0 0 64 64">
+            <rect class="shade" x="10.5" y="10.5" width="46" height="46" rx="14"/>
+            <rect class="body" x="7" y="7" width="46" height="46" rx="14"/>
+            <circle class="lens" cx="30" cy="30" r="10.5"/>
+            <circle class="flash" cx="43" cy="17.5" r="3"/>
+          </svg>
+        </span>
+        <span class="c-txt"><b>Instagram</b></span>
+        <span class="c-hint" aria-hidden="true">Scrivimi in DM</span>
+      </a>
+      <a class="contact-btn c-call" id="c-call" href="tel:+393383547763">
+        <span class="c-bg" aria-hidden="true"><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="grain"></i></span>
+        <span class="c-ico" aria-hidden="true">
+          <svg class="ico ico-phone" viewBox="11 2 53 53">
+            <g class="waves"><path class="w1" d="M40 15a12 12 0 0 1 10 10"/><path class="w2" d="M41 5a21 21 0 0 1 18 18"/></g>
+            <g class="handset">
+              <path class="shade" transform="translate(9.5 13) scale(1.9)" d="M6.6 3.5h2.6l1.4 4-2 1.4a12 12 0 006.5 6.5l1.4-2 4 1.4v2.6a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"/>
+              <path class="body" transform="translate(6 9.5) scale(1.9)" d="M6.6 3.5h2.6l1.4 4-2 1.4a12 12 0 006.5 6.5l1.4-2 4 1.4v2.6a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"/>
+              <path class="gloss" d="M14 20c1-3 2.5-5 5-5.5"/>
+            </g>
+          </svg>
+        </span>
+        <span class="c-txt"><b>Chiamami</b></span>
+        <span class="c-hint" aria-hidden="true">Squilla!</span>
+      </a>
+      <a class="contact-btn c-mail" id="c-mail" href="mailto:casaretticristian@gmail.com">
+        <span class="c-bg" aria-hidden="true"><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="grain"></i></span>
+        <span class="c-ico" aria-hidden="true">
+          <svg class="ico ico-mail" viewBox="0 0 64 64">
+            <rect class="shade" x="9" y="24" width="50" height="34" rx="6"/>
+            <rect class="back" x="6" y="21" width="50" height="34" rx="6"/>
+            <g class="letter"><rect x="13" y="9" width="36" height="32" rx="3"/><path d="M19 17h24M19 23h24M19 29h15"/></g>
+            <path class="pocket" d="M6 29l25 15 25-15v20a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z"/>
+            <g class="seal"><circle cx="31" cy="44" r="7.5"/><path d="M31 47.6l-3.4-3.3a2.1 2.1 0 0 1 3.4-2.6 2.1 2.1 0 0 1 3.4 2.6z"/></g>
+          </svg>
+        </span>
+        <span class="c-txt"><b>Scrivimi</b></span>
+        <span class="c-hint" aria-hidden="true">Apri Gmail</span>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p><svg class="brand-ico" viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="crick-g2" cx="30%" cy="24%" r="85%"><stop offset="0" stop-color="#F6C29E"/><stop offset=".42" stop-color="#D9653B"/><stop offset="1" stop-color="#5B68C9"/></radialGradient></defs><circle cx="16" cy="16" r="16" fill="url(#crick-g2)"/><path d="M21.35 11.18A7.2 7.2 0 1 0 21.35 20.82" fill="none" stroke="#F4EEE2" stroke-width="3.1" stroke-linecap="round"/><circle cx="22.9" cy="16" r="1.9" fill="#F4EEE2"/></svg>Crick, siti web su misura</p>
+  <span class="foot-links"><a href="privacy.html">Privacy</a><a href="#top">Torna su</a></span>
+</footer>
+
+<script src="vendor/lenis.min.js"></script>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/SplitText.min.js"></script>
+<script src="script.js?v=63"></script>
+</body>
+</html>
