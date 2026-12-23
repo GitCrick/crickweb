@@ -313,7 +313,7 @@ void main() {
 }`;
   // schermata nella gelatina: box = centro e mezza misura, poke = cursore (x, y, quanto), wave = onda del clic (x, y, secondi)
   const FRAME = TYPE + `
-uniform sampler2D map; uniform vec4 label; uniform vec3 poke, wave, ink;
+uniform sampler2D map; uniform vec4 label; uniform vec3 poke, wave, ink; uniform float still;
 float ring(vec2 p) { float r = (length(p - wave.xy) - wave.z * 950.) / 70.; return exp(-r * r - wave.z * 2.6) * step(0., wave.z); }
 vec2 wob(vec2 p) { return (2.2 + 1.6 * poke.z) * vec2(sin(p.y * .022 + t * 1.3) + .5 * sin(p.y * .05 - t), cos(p.x * .02 - t * 1.1) + .5 * cos(p.x * .046 + t * .9)); }
 float photo(vec2 p) { vec2 q = abs(p + wob(p) - box.xy) - box.zw + 20.; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - 20.; }
@@ -330,7 +330,7 @@ void main() {
   float d = field(p), near = photo(p), o = ring(p);
   vec2 m = p - poke.xy, away = (p - wave.xy) / (length(p - wave.xy) + 1.);
   // sotto il cursore la schermata si gonfia come una lente, al clic parte un onda
-  vec2 q = p + wob(p) * .35 - box.xy - m * .12 * poke.z * exp(-dot(m, m) / 26000.) - away * o * 16.;
+  vec2 q = p + wob(p) * .35 * (1. - still) - box.xy - m * .12 * poke.z * exp(-dot(m, m) / 26000.) - away * o * 16.;
   vec3 shot = texture2D(map, clamp(q / (box.zw - 9.) * .5 * (1. - .025 * poke.z) + .5, vec2(.002), vec2(.998))).rgb;
   shot += o * .16 + .07 * poke.z * exp(-dot(m, m) / 16000.);
   float heart = (1. - smoothstep(-11., -3., tag(p))) * smoothstep(-2., 6., near);
@@ -378,7 +378,7 @@ void main() {
     type = { gl, dead: false, wait: {} };
     const get = (name, src, more) => { type.wait[name] = link(gl, src).then((pr) => (type[name] = finish(gl, pr, [...base, ...more]))); };
     get("ps", MELTING, ["next", "k", "gum", "inkA", "inkB"]);
-    get("pf", FRAME, ["label", "poke", "wave", "ink"]);
+    get("pf", FRAME, ["label", "poke", "wave", "ink", "still"]);
     get("pb", BUTTON, ["poke", "wave", "dropA", "dropB", "full", "beat"]);
     cv.addEventListener("webglcontextlost", () => { type.dead = true; });
     // disegna in to (tela 2D). m = mappa: { tex, w, h, box, fs, range }
@@ -530,7 +530,7 @@ void main() {
 
   /* una schermata nella gelatina, come gli esempi. a = link con dentro <img> e .shot-tag (due scritte: ferma, col cursore).
      Col mouse si gonfia sotto il cursore e l'etichetta cambia; dove si clicca parte un'onda */
-  function frame(a, ticker, ink) {
+  function frame(a, ticker, ink, still = false) { // still = il mouse non fa niente (foto di persone: il viso non si deforma)
     const G = typeGL(), img = a.querySelector("img"), tag = a.querySelector(".shot-tag");
     if (!G) return false;
     const { gl } = G, cv = document.createElement("canvas"), small = matchMedia("(max-width: 860px)"), beat = pace();
@@ -547,11 +547,13 @@ void main() {
     };
     const at = (e) => { const r = a.getBoundingClientRect(); return [e.clientX - r.left + bx, e.clientY - r.top + BY]; };
     const set = (on) => { over = on; a.classList.toggle("over", on); };
+    if (!still) {
     a.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { [poke.gx, poke.gy] = at(e); if (!over) { poke.x = poke.gx; poke.y = poke.gy; set(true); } } }, { passive: true });
     a.addEventListener("pointerleave", () => set(false));
     a.addEventListener("focus", () => { if (a.matches(":focus-visible")) { poke.x = poke.gx = w / 2 + bx; poke.y = poke.gy = h / 2 + BY; set(true); } });
     a.addEventListener("blur", () => set(false));
     a.addEventListener("click", (e) => { [wave.x, wave.y] = e.clientX ? at(e) : [w / 2 + bx, h / 2 + BY]; wave.s = 0; });
+    }
     const start = () => {
       fit(); if (!w) return;
       const c2 = document.createElement("canvas"), k = Math.min(1, w * Math.min(2, window.devicePixelRatio || 1) / img.naturalWidth);
@@ -572,7 +574,7 @@ void main() {
       tv += ((sizes[over ? 1 : 0] - tw) * 190 - tv * 24) * s; tw += tv * s;
       m.box = [w / 2 + bx, h / 2 + BY, w / 2, h / 2];
       G.draw(cv, G.pf, m, cv.width / (w + bx * 2), t, (U) => {
-        gl.uniform3f(U.poke, poke.x, poke.y, near); gl.uniform3f(U.wave, wave.x, wave.y, wave.s); gl.uniform3fv(U.ink, ink.map((v) => v / 255));
+        gl.uniform3f(U.poke, poke.x, poke.y, near); gl.uniform3f(U.wave, wave.x, wave.y, wave.s); gl.uniform3fv(U.ink, ink.map((v) => v / 255)); gl.uniform1f(U.still, still ? 1 : 0);
         gl.uniform4f(U.label, w / 2 + bx, h / 2 + BY + side * (h / 2 + 8 + th / 2), tw / 2, th / 2);
       });
       a.classList.add("goo");

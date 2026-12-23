@@ -1071,42 +1071,19 @@ html.motion .loader { background: radial-gradient(ellipse 75% 70% at 50% 50%, #1
 }
 .ld-word { text-shadow: 0 0 28px rgba(244, 238, 226, .28), 0 0 90px rgba(244, 238, 226, .14); }
 
-/* "Come lavoriamo insieme" su telefono: schede centrate come il titolo sopra.
-   Numero grande in corsivo, una lineetta, titolo deciso e testo morbido.
-   Tutte alte uguali e col contenuto al centro: niente vuoti in fondo. */
+/* "Come lavoriamo insieme" su telefono: come su PC, numero a sinistra, poi titolo e testo.
+   La colonna del numero è uguale per tutte: i titoli partono dalla stessa riga. */
 @media (max-width: 700px) {
-  .stack { gap: 26px; }
+  .stack { gap: 22px; }
   .card {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; gap: 0;
-    min-height: 330px; padding: 30px 26px 34px; border-radius: 26px;
+    grid-template-columns: 58px minmax(0, 1fr); gap: 0 18px;
+    min-height: 164px; padding: 22px 20px 24px 16px; border-radius: 24px;
     top: calc(76px + var(--i, 0) * 14px);
   }
-  .card > div { display: flex; flex-direction: column; align-items: center; }
-  .card-n {
-    font-size: 150px; line-height: .74; min-width: 0; padding: 0 .08em 0 0; margin: 0 0 18px;
-    text-align: center; letter-spacing: -0.03em;
-    text-shadow: 0 0 46px rgba(255, 255, 255, .22);
-  }
-  .card:nth-child(4) .card-n { text-shadow: none; }
-  /* numeri in corsivo: la base della cifra sta più a sinistra del centro.
-     Sposto ogni cifra (misurata sul font) così la sua base cade esattamente sopra la lineetta. */
-  .card .card-n { padding: 0; }
-  .card:nth-child(1) .card-n { translate: .059em 0; }
-  .card:nth-child(2) .card-n { translate: .059em 0; }
-  .card:nth-child(3) .card-n { translate: .083em 0; }
-  .card:nth-child(4) .card-n { translate: -.015em 0; }
-  .card h3 {
-    font-size: 31px; line-height: 1.02; margin: 0 0 12px; font-weight: 720;
-    letter-spacing: -0.015em; font-variation-settings: "opsz" 48, "wdth" 82;
-    text-wrap: balance;
-  }
-  /* lineetta tra numero e titolo */
-  .card h3::before {
-    content: ""; display: block; width: 32px; height: 2px; margin: 0 auto 16px;
-    background: currentColor; opacity: .45; border-radius: 2px;
-  }
-  .card p { font-size: 16.5px; line-height: 1.45; max-width: 29ch; opacity: .82; text-wrap: pretty; }
+  .card-n { font-size: 96px; line-height: .8; min-width: 0; padding: 0; text-align: center; }
+  .card > div { padding-left: 18px; border-left: 1.5px solid color-mix(in srgb, currentColor 28%, transparent); }
+  .card h3 { font-size: 26px; line-height: 1.04; margin: 0 0 8px; font-weight: 720; font-variation-settings: "opsz" 48, "wdth" 80; text-wrap: balance; }
+  .card p { font-size: 16px; line-height: 1.4; max-width: none; opacity: .86; text-wrap: pretty; }
 }
 /* PC: foto degli esempi un filo più basse, così l'etichetta sopra (Pizzeria…) non finisce sotto il menu */
 @media (min-width: 861px) {
@@ -1137,10 +1114,10 @@ html.motion .loader { background: radial-gradient(ellipse 75% 70% at 50% 50%, #1
 /* i titoli animati non vanno più a capo: se una parola si allarga per un attimo, non crea scroll laterale */
 .method, #domande, .finale { overflow-x: clip; }
 @media (max-width: 360px) {
-  .card { min-height: 310px; padding: 26px 20px 30px; }
-  .card-n { font-size: 128px; }
-  .card h3 { font-size: 27px; }
-  .card p { font-size: 15.5px; }
+  .card { grid-template-columns: 50px minmax(0, 1fr); gap: 0 14px; padding: 20px 16px 22px 12px; }
+  .card-n { font-size: 84px; }
+  .card > div { padding-left: 14px; }
+  .card h3 { font-size: 24px; }
 }
 
 /* ================================================================
@@ -1322,7 +1299,7 @@ html.motion .vf-biz { margin: 0; font-family: var(--pf); font-weight: var(--pw);
 }
 .about h2 { margin: 0 0 24px; font-size: clamp(52px, 6.6vw, 108px); line-height: .92; }
 .about-text { max-width: 34em; color: var(--cream); font-size: clamp(18px, 1.5vw, 23px); line-height: 1.5; }
-.about-text p { margin: 0; }
+.about-text p { margin: 0; text-wrap: pretty; }
 .about-text p + p { margin-top: 1em; }
 .has-slime .about-text { text-shadow: 0 0 14px rgba(var(--halo), .8), 0 1px 3px rgba(var(--halo), .65); }
 .about-photo { width: 100%; }

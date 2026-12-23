@@ -327,7 +327,7 @@ if (mailBtn) {
   };
   // clic col mouse: piccolo schizzo ovunque, più ricco sui tasti. Al tocco niente
   addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "mouse" || e.button !== 0 || root.classList.contains("on-logo") || !e.target.closest || e.target.closest("input, textarea, select")) return;
+    if (e.pointerType !== "mouse" || e.button !== 0 || root.classList.contains("on-logo") || !e.target.closest || e.target.closest("input, textarea, select, #mia-foto")) return;
     if (e.target.closest("a, button, summary")) splash(e.clientX, e.clientY, 9, 8, 46, 4.5); else splash(e.clientX, e.clientY, 5, 4, 26, 3);
   }, { passive: true });
 
@@ -1106,7 +1106,7 @@ void main() {
   const shot = $("a.shot");
   if (shot && window.CrickSlime) {
     CrickSlime.frame(shot, gsap.ticker, [112, 126, 232]);
-    if ($("#mia-foto")) CrickSlime.frame($("#mia-foto"), gsap.ticker, [217, 101, 59]);
+    if ($("#mia-foto")) CrickSlime.frame($("#mia-foto"), gsap.ticker, [217, 101, 59], true);
     CrickSlime.guard(gsap.ticker); // se il dispositivo fatica, gli effetti si alleggeriscono da soli
   }
 
