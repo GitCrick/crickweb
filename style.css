@@ -1531,3 +1531,7 @@ html.day .contact-btn { box-shadow: 0 24px 40px -26px rgba(40, 48, 100, .7); }
 @media (max-width: 860px) { .nav { gap: 8px; padding-right: calc(var(--gutter) + 108px); } }
 @media (max-width: 370px) { .nav .brand-name { display: none; } }
 html.day .faq summary:is(:hover, :focus-visible) { color: #B4431B; }
+
+/* link alle pagine per Google nel piè di pagina: su telefono vanno a capo ordinati */
+.foot-links { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) { .foot-links { justify-content: flex-start; gap: 0 24px; } }
