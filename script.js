@@ -19,9 +19,41 @@ let lenis = null;
 if (window.Lenis && !reduceMotion) {
   // rotella un po' più veloce (wheelMultiplier) e risposta più pronta (lerp), sempre morbido
   lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 1.25, anchors: { offset: 0 } });
-  const tick = (time) => { lenis.raf(time); requestAnimationFrame(tick); };
-  requestAnimationFrame(tick);
+  // un solo orologio per scorrimento e animazioni: così nello stesso fotogramma si muove tutto insieme
+  if (window.gsap) gsap.ticker.add((time) => lenis.raf(time * 1000), false, true);
+  else { const tick = (time) => { lenis.raf(time); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
 }
+
+/* ---------- Tema: notte (di partenza) o giorno ----------
+   I colori stanno in style.css (html.day), la luce delle gocce in slime.js (day.v).
+   La pagina nuova si apre in cerchio dal tasto; dove il browser non lo sa fare cambia subito. */
+(function theme() {
+  const root = document.documentElement, btn = $("#tema");
+  if (!btn) return;
+  const paint = () => {
+    const on = root.classList.contains("day"), label = on ? "Passa alla modalità notte" : "Passa alla modalità giorno";
+    if (window.CrickSlime && CrickSlime.day) CrickSlime.day.v = on ? 1 : 0;
+    btn.setAttribute("aria-label", label); btn.title = label;
+    $("meta[name=theme-color]").content = on ? "#ECEDF5" : "#121318";
+  };
+  let busy = false;
+  btn.addEventListener("click", () => {
+    if (busy) return;
+    const change = () => {
+      const on = root.classList.toggle("day"); paint();
+      try { localStorage.setItem("crick-tema", on ? "giorno" : "notte"); } catch (_) { /* memoria bloccata: vale solo per ora */ }
+    };
+    if (!document.startViewTransition || reduceMotion) { change(); return; }
+    const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    busy = true;
+    const v = document.startViewTransition(change);
+    v.ready.then(() => root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
+      { duration: 750, easing: "cubic-bezier(.45, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" })).catch(() => {});
+    v.finished.finally(() => { busy = false; });
+  });
+  paint();
+})();
 
 /* ---------- Risparmio: le animazioni CSS (grana, luci, bollino, puntini) si fermano
    quando la loro sezione non è sullo schermo, e ripartono quando torna visibile ---------- */
@@ -29,7 +61,7 @@ if ("IntersectionObserver" in window) {
   const io = new IntersectionObserver((entries) => {
     entries.forEach((en) => en.target.classList.toggle("is-off", !en.isIntersecting));
   }, { rootMargin: "120px 0px" });
-  document.querySelectorAll(".hero, .works, .marquee, .finale").forEach((s) => io.observe(s));
+  document.querySelectorAll(".hero, .works, .finale").forEach((s) => io.observe(s));
 }
 
 /* ---------- Menu: si nasconde scendendo, torna risalendo ---------- */
@@ -183,109 +215,87 @@ if (mailBtn) {
   gsap.registerPlugin(ScrollTrigger, SplitText);
   if (lenis) lenis.on("scroll", ScrollTrigger.update);
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#%&@*+";
 
   /* ---------- 1. Schermata iniziale + entrata del titolo ---------- */
-/* ---------- 1. Caricamento: "Crick" con le lettere che saltano tra font e colori
-       (lo stesso gioco del titolo), poi si fermano una alla volta nel corsivo
-       del logo, la parola si gonfia appena e lo schermo sale via ---------- */
+  /* Caricamento: "Crick" è di plasma, nella stessa tela delle gocce (slime.js, opt.word). Si addensa, trema,
+     perde l'equilibrio ed esplode: le gocce che erano nella parola volano ai loro posti e diventano lo sfondo.
+     Qui c'è il tempo dell'animazione; il volo delle gocce è al punto 2 (cerca "lava") */
   // il caricamento si vede solo alla prima visita (in questa scheda): dopo, il sito parte subito
   let firstVisit = true;
   try { firstVisit = !sessionStorage.getItem("cs-intro"); sessionStorage.setItem("cs-intro", "1"); } catch (_) { /* memoria bloccata: mostro il caricamento */ }
   // nell'anteprima (localhost) o con ?intro nel link si vede sempre, così Cristian può riguardarlo
   if (location.hostname === "localhost" || location.hostname === "127.0.0.1" || /[?&]intro\b/.test(location.search)) firstVisit = true;
+  // connessione lenta: chi ha già aspettato più di 2 secondi vede subito la pagina, senza schermata iniziale
+  if (performance.now() > 2000 && !/[?&]intro\b/.test(location.search)) firstVisit = false;
   const intro = gsap.timeline();
-  let spin = () => {};
+  const small = matchMedia("(max-width: 860px)").matches;
+  let lava = null; // la parola di plasma (solo se si vede il caricamento)
   if (!firstVisit) {
     loader.style.display = "none";
     // la timeline resta "accesa" qualche secondo, così l'entrata del titolo si aggancia anche se i font arrivano dopo
     intro.addLabel("open", 0.05).add(reveal, 0).to({}, { duration: 3 }, 0);
   } else {
-    const word = $("#ld-word");
-    const letters = [...word.children];
-    const LF = [
-      ["'Fraunces', serif", 800, "normal"], ["'Anton', sans-serif", 400, "normal"], ["'Italiana', serif", 400, "normal"],
-      ["'Young Serif', serif", 400, "normal"], ["'Manrope', sans-serif", 700, "normal"], ["'Bricolage Grotesque', sans-serif", 800, "normal"],
-      ["'Instrument Serif', serif", 400, "italic"],
-    ];
-    const LC = ["#E8916B", "#8E9BEB", "#C9A86A", "#D9A6C9", "#C6FF3D", "#F4EEE2"];
-    const rnd = (a) => a[(Math.random() * a.length) | 0];
-    const settled = new Set();
-    const setFont = (el, [ff, fw, fs], col) => { el.style.fontFamily = ff; el.style.fontWeight = fw; el.style.fontStyle = fs; el.style.color = col; };
-    letters.forEach((l) => setFont(l, rnd(LF), rnd(LC)));
+    const OPEN = 1.65, simple = $("#ld-word"); // OPEN = il momento dell'esplosione, in secondi
     loader.classList.add("loader-on");
     if (lenis) lenis.stop();
-    // ogni ~70ms due lettere a caso cambiano font e colore (finché non si "fermano")
-    let acc = 0;
-    spin = (t, dt) => {
-      acc += dt;
-      if (acc < 70) return;
-      acc = 0;
-      for (let k = 0; k < 2; k++) {
-        const l = rnd(letters);
-        if (!settled.has(l)) setFont(l, rnd(LF), rnd(LC));
-      }
+    lava = {
+      text: "Crick", font: "italic 400 $ 'Instrument Serif'", size: (w, h) => Math.min(w * 0.42, h * 0.46),
+      on: 1, swell: -0.05, shake: 0.5, zoom: 1, mess: 0, boom: -1, // mess = quanto è in disequilibrio (0-1), boom = secondi dallo scoppio
+      // la pagina si apre: chiamata una volta sola, quando sappiamo se la parola di plasma è pronta
+      start(ok) {
+        if (ok) { loader.classList.add("plasma"); root.classList.add("intro-on"); } else lava.on = 0;
+        intro
+          .addLabel("open", OPEN)
+          .add(reveal, "open");
+        if (ok) {
+          intro
+            // si addensa dal nulla
+            .to(lava, { swell: 0.0045, duration: 0.6, ease: "power2.out" }, 0)
+            .to(lava, { shake: 0.14, duration: 0.6, ease: "power2.out" }, 0)
+            // perde l'equilibrio: trema sempre di più, bolle attorno, si gonfia e si sgonfia sempre più in fretta
+            .to(lava, { shake: 1, mess: 1, duration: OPEN - 0.6, ease: "power2.in" }, 0.6)
+            .to(lava, { swell: 0.010, duration: 0.18, ease: "sine.inOut", yoyo: true, repeat: 1 }, 0.66)
+            .to(lava, { swell: 0.014, duration: 0.14, ease: "sine.inOut", yoyo: true, repeat: 1 }, 1.03)
+            // prende fiato...
+            .to(lava, { swell: 0.008, zoom: 0.94, duration: OPEN - 1.36, ease: "sine.inOut" }, 1.36)
+            // ...ed esplode: le lettere si gonfiano e nello stesso istante diventano le gocce dello sfondo
+            .add(() => {
+              lava.boom = 0;
+              const px = lava.size(innerWidth, innerHeight);
+              splash(innerWidth / 2, innerHeight / 2, 10, px * 0.5, Math.max(innerWidth, innerHeight) * 0.42, small ? 6 : 9);
+              root.classList.add("intro-out"); root.classList.remove("intro-on");
+              loader.style.pointerEvents = "none";
+            }, "open")
+            .to(lava, { swell: 0.035, duration: 0.14, ease: "sine.out" }, "open")
+            .to(lava, { swell: -0.16, duration: 0.36, ease: "sine.in" }, OPEN + 0.14)
+            .to(lava, { on: 0, duration: 1.1, ease: "sine.inOut" }, OPEN + 0.1) // on = anche quanto le gocce sono accese
+            .to(lava, { zoom: 1.7, shake: 1.6, duration: 0.5, ease: "sine.out" }, "open")
+            .add(close, OPEN + 0.5)
+            .add(() => root.classList.remove("intro-out"), OPEN + 1.2);
+          // chi clicca o tocca la fa esplodere subito
+          loader.addEventListener("pointerdown", () => { if (intro.time() < OPEN - 0.12) intro.time(OPEN - 0.12); }, { once: true });
+        } else {
+          intro
+            .fromTo(simple, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0)
+            .to(simple, { y: -50, opacity: 0, duration: 0.4, ease: "power2.in" }, "open")
+            .to(loader, { yPercent: -100, duration: 0.75, ease: "expo.inOut" }, "open")
+            .add(close);
+        }
+        intro.play();
+      },
     };
-    gsap.ticker.add(spin);
-    const LOGO = ["'Instrument Serif', serif", 400, "italic"];
-    intro
-      .from(word, { opacity: 0, y: 24, filter: "blur(10px)", duration: 0.35, ease: "power2.out" }, 0)
-      // la luce dietro la parola: nasce piano, poi al "click" (lettere ferme) fa un lampo morbido
-      .fromTo(".ld-glow", { scale: 0.55, opacity: 0.4 }, { scale: 0.85, opacity: 0.8, duration: 0.85, ease: "power1.out" }, 0)
-      .to(".ld-glow", { scale: 1.12, opacity: 1, duration: 0.35, ease: "power2.out" }, 1.0)
-      // dopo 0,85s le lettere si fermano una alla volta nel corsivo del logo, color crema
-      .add(() => {
-        letters.forEach((l, i) => gsap.delayedCall(i * 0.06, () => {
-          settled.add(l); setFont(l, LOGO, "#F4EEE2");
-          gsap.fromTo(l, { y: -12 }, { y: 0, duration: 0.35, ease: "back.out(3)" });
-        }));
-      }, 0.85)
-      .to(word, { scale: 1.06, duration: 0.3, ease: "power2.out" }, 1.15)
-      .addLabel("open", 1.3)
-      .add(reveal, "open")
-      .to(word, { y: -50, opacity: 0, duration: 0.4, ease: "power2.in" }, "open")
-      .to(loader, { yPercent: -100, duration: 0.75, ease: "expo.inOut" }, "open")
-      .add(() => {
-        gsap.ticker.remove(spin);
-        loader.classList.remove("loader-on"); loader.style.display = "none"; if (lenis) lenis.start();
-      });
+    intro.addLabel("open", OPEN).pause();
   }
+  function close() { loader.classList.remove("loader-on"); loader.style.display = "none"; if (lenis) lenis.start(); }
   // sicurezza: se qualcosa rallenta, dopo 6 secondi la pagina si apre comunque
   setTimeout(() => {
     if (loader.style.display === "none") return;
-    intro.progress(1); gsap.ticker.remove(spin);
-    loader.classList.remove("loader-on"); loader.style.display = "none"; reveal(); if (lenis) lenis.start();
+    intro.play().progress(1); if (lava) { lava.on = 0; if (lava.boom < 0) lava.boom = 9; }
+    root.classList.remove("intro-on"); reveal(); close();
   }, 6000);
 
-  /* ---------- Titolo: "Siti che" cade e rimbalza, "non sembrano" frena di lato,
-       "tutti uguali." non riesce a stare uguale (ogni lettera cambia font) ---------- */
-  const FONTS = [
-    ["'Fraunces', serif", 800], ["'Manrope', sans-serif", 700], ["'Italiana', serif", 400],
-    ["'Anton', sans-serif", 400], ["'Young Serif', serif", 400],
-  ];
-  const COLORS = ["#FF3D8B", "#FF8A3D", "#F5E10A", "#EEF0EC", "#121318"];
-  const COLORS_DARK = ["#FF3D8B", "#FF8A3D", "#C6FF3D", "#F5E10A", "#7B8CFF"];
-  const pick = (a) => a[(Math.random() * a.length) | 0];
-  const restyle = (ch) => {
-    const [f, w] = pick(FONTS);
-    ch.style.fontFamily = f; ch.style.fontWeight = w; ch.style.fontVariationSettings = "normal";
-    // sul fondo nero dell'ultima pagina niente nero: si userebbero lettere invisibili
-    ch.style.color = pick(COLORS_DARK); // tutto il sito ora è scuro: niente lettere nere
-  };
-  const reset = (ch) => { ch.style.fontFamily = ""; ch.style.fontWeight = ""; ch.style.fontVariationSettings = ""; ch.style.color = ""; };
-  // cambia font e colore a raffica per "ms" millisecondi, poi torna normale
-  const shuffle = (ch, ms) => {
-    if (ch._busy) return;
-    ch._busy = true; busyN++;
-    const end = performance.now() + ms;
-    const step = () => {
-      if (performance.now() > end) { reset(ch); ch._busy = false; busyN--; return; }
-      restyle(ch);
-      gsap.delayedCall(0.075, step);
-    };
-    step();
-  };
-  // quante lettere stanno cambiando adesso (in tutta la pagina): oltre un tetto non ne partono altre
+  /* ---------- Titolo: "Basta siti" cade, "tutti" frena di lato e poi cambia font, "uguali." spunta.
+       Col mouse le lettere delle altre righe si ingrassano (vedi effetti.js) ---------- */
   // altezza delle righe bloccata: un font più alto non spinge giù il resto della pagina
   const lockLines = (lines) => {
     const fix = () => lines.forEach((l) => { l.style.height = ""; l.style.height = l.offsetHeight + "px"; });
@@ -293,31 +303,33 @@ if (mailBtn) {
     if (document.fonts) document.fonts.ready.then(fix);
     addEventListener("resize", fix);
   };
-  let busyN = 0;
-  const busyCount = () => busyN;
-  // tocco su telefono: cambia SOLO la parola toccata. Se il dito cade nel vuoto, non succede niente.
-  let lastTap = 0;
-  const tapWord = (e) => {
-    if (e.pointerType === "mouse") return;
-    const now = performance.now();
-    if (now - lastTap < 350) return; // tocchi ravvicinati: ignoro
-    lastTap = now;
-    const word = e.target.closest && e.target.closest(".word");
-    if (!word || busyCount() > 6) return;
-    [...word.querySelectorAll(".char")].forEach((ch, i) => gsap.delayedCall(i * 0.03, () => shuffle(ch, 550)));
+  const slime = { on: false }; // tone = colore dell'esempio al centro (punto 5b)
+  const fx = window.CrickFx;
+
+  // i due "Contattami" sono di slime: in alto solo il bordo, nella prima pagina pieno. Con la musica accesa pulsano a tempo
+  if (window.CrickSlime) {
+    const beat = () => (fx ? fx.music.level : 0);
+    const cta = $(".nav-cta"), main = $(".hero-actions .btn");
+    if (cta) CrickSlime.button(cta, gsap.ticker, { beat });
+    if (main) CrickSlime.button(main, gsap.ticker, { full: true, beat });
+  }
+
+  // schizzo: goccioline che saltano via da un punto. from = da che distanza partono, far = quanto lontano vanno
+  const splash = (x, y, n, from, far, big) => {
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement("i"), a = i / n * Math.PI * 2 + Math.random() * 0.5, z = big * (0.6 + Math.random() * 0.8), go = far * (0.65 + Math.random() * 0.6);
+      p.className = "logo-drop" + (i % 3 === 0 ? " blue" : i % 3 === 1 ? " cream" : "");
+      p.style.cssText = `left:${x - z}px;top:${y - z}px;width:${z * 2}px;height:${z * 2}px`;
+      document.body.appendChild(p);
+      gsap.fromTo(p, { x: Math.cos(a) * from, y: Math.sin(a) * from, scale: 1.1 }, { x: Math.cos(a) * go, y: Math.sin(a) * go, duration: 0.55, ease: "power3.out" });
+      gsap.to(p, { scale: 0, duration: 0.38, delay: 0.2, ease: "power2.in", onComplete: () => p.remove() });
+    }
   };
-  // dito che scorre sopra il titolo: al massimo una lettera ogni 90 ms, e mai troppe insieme
-  let lastDrag = 0;
-  const dragChar = (e, sel) => {
-    const now = performance.now();
-    if (now - lastDrag < 90) return;
-    const t = e.touches[0];
-    const el = document.elementFromPoint(t.clientX, t.clientY);
-    const ch = el && el.closest && el.closest(sel);
-    if (!ch || busyCount() > 4) return;
-    lastDrag = now;
-    shuffle(ch, 400);
-  };
+  // clic col mouse: piccolo schizzo ovunque, più ricco sui tasti. Al tocco niente
+  addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || root.classList.contains("on-logo") || !e.target.closest || e.target.closest("input, textarea, select")) return;
+    if (e.target.closest("a, button, summary")) splash(e.clientX, e.clientY, 9, 8, 46, 4.5); else splash(e.clientX, e.clientY, 5, 4, 26, 3);
+  }, { passive: true });
 
   const titleFont = document.fonts ? document.fonts.load('800 64px "Bricolage Grotesque"') : Promise.resolve();
   Promise.race([titleFont, new Promise((r) => setTimeout(r, 700))]).catch(() => {}).then(() => {
@@ -338,117 +350,302 @@ if (mailBtn) {
     intro.from(splits[1].words, {
       xPercent: 140, skewX: -28, opacity: 0, duration: 0.9, ease: "back.out(1.7)", stagger: 0.1,
     }, t0 + 0.3);
-    // riga 3: le lettere spuntano e cambiano font e colore prima di fermarsi
+    // riga 3: le lettere spuntano una dopo l'altra
     intro.from(splits[2].chars, { scale: 0.4, opacity: 0, duration: 0.35, ease: "back.out(3)", stagger: 0.04 }, t0 + 0.55);
-    splits[2].chars.forEach((ch, i) => {
-      if (!ch.textContent.trim()) return;
-      intro.add(() => shuffle(ch, 650 + i * 70), t0 + 0.55 + i * 0.04);
-    });
+    // a titolo fermo "tutti" comincia a sciogliersi da un font all'altro, ogni volta con un colore (il primo è il testo vero)
+    if (fx) intro.add(() => {
+      const melts = fx.melt(lines[1], [
+        ["italic 400 $ 'Instrument Serif'", [244, 238, 226]], ["400 $ 'T Pacifico'", [255, 142, 96]], ["800 $ 'Fraunces'", [154, 166, 255]], ["700 $ 'T Pixelify Sans'", [244, 210, 128]],
+        ["700 $ 'T UnifrakturCook'", [240, 178, 222]], ["400 $ 'T Shrikhand'", [112, 214, 206]], ["400 $ 'T Caveat Brush'", [255, 150, 156]], ["700 $ 'T Courier Prime'", [176, 222, 128]],
+        ["400 $ 'T Limelight'", [246, 194, 158]], ["400 $ 'Young Serif'", [190, 164, 255]],
+      ].map(([font, ink]) => ["tutti", font, ink]), gsap.ticker, { hold: 0.7, melt: 0.65 });
+      if (!melts) fx.cycle(lines[1], [["'Fraunces', serif", 800], ["'T Pacifico'", 400], ["'T Courier Prime'", 700], ["'T UnifrakturCook'", 700], ["'Italiana', serif", 400], ["'T Pixelify Sans'", 700],
+        ["'T Shrikhand'", 400], ["'T Monoton'", 400], ["'T Caveat Brush'", 400], ["'T Limelight'", 400], ["'Young Serif', serif", 400]], gsap.ticker);
+      if (finePointer) fx.fat(h1, [...splits[0].chars, ...splits[2].chars], gsap.ticker, { wave: false });
+    }, t0 + 1.5);
     intro.from(".hero-foot > *", { y: 30, opacity: 0, duration: 0.9, ease: "expo.out", stagger: 0.12 }, t0 + 1.1);
     intro.from(".hero-scroll", { opacity: 0, duration: 0.6 }, t0 + 1.4);
-
-    // gioco: passando sulle lettere (o toccandole) cambiano font per un attimo
-    const chars = splits.flatMap((sp) => sp.chars);
-    chars.forEach((ch) => ch.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") shuffle(ch, 450); }));
-    h1.addEventListener("pointerdown", tapWord);
-
-    // telefono: trascinando il dito sul titolo cambiano le lettere sotto il dito
-    // (non blocca lo scroll: legge solo dove si trova il dito)
-    h1.addEventListener("touchmove", (e) => dragChar(e, "#hero-title .char"), { passive: true });
-
-    // il titolo è "vivo": ogni tanto una lettera cambia da sola
-    // (più spesso su telefono, dove non c'è il mouse a scoprire il gioco)
-    const idleEvery = finePointer ? 4.5 : 2.6;
-    let heroVisible = true;
-    new IntersectionObserver(([en]) => { heroVisible = en.isIntersecting; }).observe(h1);
-    const idle = () => {
-      // se l'utente sta giocando col titolo (o ci sono già lettere in movimento) le scintille automatiche aspettano
-      if (heroVisible && document.visibilityState === "visible" && performance.now() - Math.max(lastTap, lastDrag) > 2500 && busyCount() < 2) {
-        // circa una volta su quattro: una parola intera cambia tutta insieme (sorpresa)
-        if (Math.random() < 0.25) {
-          const words = [...h1.querySelectorAll(".word")];
-          const w = words[(Math.random() * words.length) | 0];
-          [...w.querySelectorAll(".char")].forEach((ch, i) => gsap.delayedCall(i * 0.03, () => shuffle(ch, 520)));
-          gsap.delayedCall(idleEvery + Math.random() * 1.2, idle);
-          return;
-        }
-        const pool = chars.filter((c) => c.textContent.trim() && !c._busy);
-        // più lettere insieme, che partono a pochi centesimi l'una dall'altra (effetto "scintilla")
-        const n = finePointer ? 3 + ((Math.random() * 2) | 0) : 4 + ((Math.random() * 2) | 0);
-        for (let k = 0; k < n && pool.length; k++) {
-          const ch = pool.splice((Math.random() * pool.length) | 0, 1)[0];
-          gsap.delayedCall(k * 0.06, () => shuffle(ch, 420));
-        }
-      }
-      gsap.delayedCall(idleEvery + Math.random() * 1.2, idle);
-    };
-    gsap.delayedCall(intro.labels.open + 4, idle);
   });
 
-  /* ---------- 2. Macchie liquide che seguono il mouse ---------- */
+  /* ---------- 2. Slime: gocce lucide che si toccano, si fondono e si staccano ----------
+     Disegnate dalla scheda grafica (WebGL). Ogni goccia è un campo di forza: dove i campi
+     si sommano le gocce diventano un corpo solo e i colori si mescolano.
+     Senza WebGL resta il fondo scuro. Base: "Gocce che si fondono" della libreria animazioni.
+     Il motore sta in slime.js (CrickSlime.pool), qui si decide solo dove vanno le gocce. */
   const cv = $("#liquid");
-  if (cv) {
-    const ctx = cv.getContext("2d");
-    const hero = $(".hero");
-    const SCALE = 0.12; // disegna piccolissimo: il browser ingrandisce e sfoca da solo, senza filtri costosi
-    let W = 0, H = 0, visible = true;
-    const mouse = { x: 0.72, y: 0.35 };
+  if (cv && window.CrickSlime) {
+    // un solo fondo per tutta la pagina: la tela resta ferma sullo schermo mentre si scorre,
+    // e a ogni sezione le gocce nuotano verso una disposizione nuova
+    const view = cv.parentElement, flow = $(".flow"), hero = $(".hero");
+    const marks = ["#metodo", "#domande", "#contatti"].map((s) => $(s));
+    // luce delle gocce: prima pagina, esempi, come lavoriamo, domande (piano: c'è da leggere), contatti
+    const LIGHT = small ? [1, 0.62, 0.5, 0.3, 0.72] : [1, 0.62, 0.66, 0.42, 0.9];
+    const ORANGE = [217, 101, 59], BLUE = [108, 123, 217], GOLD = [201, 168, 106], LILAC = [217, 166, 201], WINE = [150, 52, 70];
+    // sp = velocità (bassa = lenta), c0 = colore, k = tono dietro gli esempi (0 pieno, 1 chiaro, 2 scuro)
+    // at = una casa per sezione, nello stesso ordine di LIGHT: [x, y, quanto vaga in x, in y, grandezza], da 0 a 1
     const blobs = [
-      // stessi colori della luce sfumata dei pulsanti finali: caldi (arancio, oro) e freddi (blu, lilla)
-      // hx/hy = punto di partenza, ax/ay = quanto vaga, sp = velocità. Tante palline: il fondo non resta mai vuoto
-      { x: 0.72, y: 0.35, r: 0.30, c: "217,101,59", follow: 0.06 },
-      { hx: 0.22, hy: 0.78, ax: 0.14, ay: 0.12, sp: 0.35, r: 0.34, c: "108,123,217" },
-      { hx: 0.55, hy: 0.62, ax: 0.18, ay: 0.14, sp: 0.42, r: 0.24, c: "201,168,106" },
-      { hx: 0.88, hy: 0.85, ax: 0.10, ay: 0.12, sp: 0.30, r: 0.22, c: "217,166,201" },
-      { hx: 0.10, hy: 0.15, ax: 0.12, ay: 0.10, sp: 0.38, r: 0.22, c: "217,101,59" },
-      { hx: 0.40, hy: 0.20, ax: 0.22, ay: 0.12, sp: 0.26, r: 0.18, c: "217,166,201" },
-      { hx: 0.92, hy: 0.12, ax: 0.08, ay: 0.14, sp: 0.46, r: 0.20, c: "108,123,217" },
-      { hx: 0.35, hy: 0.95, ax: 0.20, ay: 0.08, sp: 0.33, r: 0.20, c: "201,168,106" },
-      { hx: 0.65, hy: 0.05, ax: 0.15, ay: 0.10, sp: 0.29, r: 0.15, c: "122,46,58" },
+      { r0: 0.115, c0: ORANGE, follow: true, fx: 0.72, fy: 0.35 }, // questa segue il mouse o il dito
+      { sp: 0.16, c0: BLUE, k: 1, at: [[.10, .80, .07, .10, .215], [.33, .72, .09, .08, .125], [.05, .30, .05, .10, .185], [.02, .62, .05, .12, .165], [.12, .28, .07, .10, .205]] },
+      { sp: 0.19, c0: LILAC, k: 0, at: [[.30, .98, .10, .07, .130], [.50, .88, .20, .05, .080], [.22, .96, .10, .05, .110], [.15, .08, .07, .07, .100], [.32, .97, .10, .06, .130]] },
+      { sp: 0.14, c0: ORANGE, k: 2, at: [[.93, .80, .06, .10, .200], [.68, .74, .09, .08, .145], [.96, .64, .05, .10, .190], [.99, .36, .04, .12, .175], [.90, .74, .06, .10, .210]] },
+      { sp: 0.21, c0: GOLD, k: 0, at: [[.74, 1.0, .10, .08, .120], [.50, .52, .05, .06, .200], [.78, .05, .10, .05, .120], [.87, .94, .07, .06, .125], [.70, .04, .10, .06, .115]] },
+      { sp: 0.17, c0: WINE, k: 2, at: [[.06, .16, .07, .09, .165], [.31, .36, .08, .09, .135], [.03, .82, .05, .08, .145], [.08, .98, .07, .05, .130], [.07, .82, .07, .09, .160]] },
+      { sp: 0.20, c0: ORANGE, k: 0, at: [[.30, .06, .11, .08, .105], [.50, .16, .20, .06, .075], [.38, .03, .14, .04, .085], [.30, .01, .10, .04, .070], [.36, .05, .11, .07, .100]] },
+      { sp: 0.15, c0: BLUE, k: 1, at: [[.92, .14, .07, .10, .185], [.69, .38, .08, .10, .140], [.98, .18, .05, .08, .150], [.94, .04, .06, .06, .120], [.93, .20, .07, .09, .175]] },
+      { sp: 0.18, c0: LILAC, k: 1, at: [[.66, .03, .12, .07, .110], [.87, .20, .05, .07, .065], [.62, .98, .14, .04, .090], [.97, .70, .05, .08, .085], [.64, .98, .12, .06, .110]] },
+      { sp: 0.11, c0: GOLD, k: 2, at: [[.50, .55, .30, .28, .095], [.13, .56, .05, .08, .065], [.50, .50, .40, .30, .075], [.06, .33, .06, .10, .070], [.50, .55, .32, .28, .090]] }, // la viaggiatrice
     ];
-    blobs.forEach((b, i) => { b.ph = i * 1.7; });
-    const resize = () => { W = cv.width = Math.round(hero.offsetWidth * SCALE); H = cv.height = Math.round(hero.offsetHeight * SCALE); };
-    resize(); addEventListener("resize", resize);
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(hero);
-    let pulse = 0; // la macchia si gonfia un attimo dopo un tocco o un clic
+    // ultima sezione: le gocce si staccano e diventano tanti piccoli loghi di Crick. Qui il posto e la grandezza
+    // di ognuno (la prima è la goccia del mouse, che torna a galla)
+    const LOGOS = small
+      ? [[.88, .47, .062], [.10, .13, .070], [.52, .05, .046], [.90, .17, .080], [.70, .30, .050], [.12, .38, .056], [.40, .22, .040], [.93, .70, .054], [.07, .64, .046], [.80, .89, .060]]
+      : [[.50, .845, .034], [.09, .20, .070], [.22, .07, .040], [.91, .26, .078], [.79, .09, .046], [.05, .50, .050], [.30, .85, .030], [.95, .60, .056], [.08, .76, .060], [.71, .84, .040]];
+    const FAR = -3; // fuori dallo schermo: la goccia non si vede
+    // un clic sullo sfondo e la bolla del mouse cambia forma, come gelatina: cuore, gatto, fiore, stella, poi torna tonda.
+    // Ogni sagoma è un raggio per direzione (0 = destra, PI/2 = giù)
+    const heart = Array.from({ length: 400 }, (_, i) => {
+      const a = i / 400 * Math.PI * 2, x = 16 * Math.sin(a) ** 3, y = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
+      return [Math.atan2(y, x), Math.hypot(x, y)];
+    });
+    const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); // angolo tra due direzioni
+    const ear = (a, at) => 0.42 * Math.max(0, 1 - turn(a, at) / 0.42); // triangolo
+    const SHAPES = [
+      (a) => heart.reduce((m, h) => (turn(h[0], a) < turn(m[0], a) ? h : m))[1],
+      (a) => 1 + 0.1 * Math.cos(2 * a) + ear(a, -0.86) + ear(a, Math.PI + 0.86),
+      (a) => 0.72 + 0.5 * Math.sqrt(Math.abs(Math.cos(2.5 * (a + Math.PI / 2)))),
+      (a) => 1 + 0.25 * Math.cos(5 * (a + Math.PI / 2)) + 0.06 * Math.cos(10 * (a + Math.PI / 2)),
+    ].map((s) => CrickSlime.waves(s));
+    const ROUND = SHAPES[0].map(() => 0), form = Float32Array.from(ROUND), formV = Float32Array.from(ROUND), shape = Float32Array.from(ROUND);
+    let turnNo = -1, left = 0, size = 1, sizeV = 0; // left = secondi prima di tornare tonda
+    blobs.forEach((b) => { b.r = b.r0 || b.at[0][4]; b.c = [...b.c0]; b.tone = [...b.c0]; b.x = b.y = FAR; });
+
+    const mouse = { x: 0.72, y: 0.35 };
     const setMouse = (e) => {
-      const r = hero.getBoundingClientRect();
+      const r = view.getBoundingClientRect();
       mouse.x = (e.clientX - r.left) / r.width; mouse.y = (e.clientY - r.top) / r.height;
     };
-    // mouse: la macchia segue il puntatore; dito: segue il tocco e il trascinamento
     hero.addEventListener("pointermove", setMouse);
     hero.addEventListener("pointerdown", (e) => {
       setMouse(e);
-      pulse = 1;
-      if (e.target.closest("a, button")) return;
-      const r = hero.getBoundingClientRect();
-      const wave = document.createElement("span");
-      wave.className = "tap-wave";
-      wave.style.left = `${e.clientX - r.left}px`;
-      wave.style.top = `${e.clientY - r.top}px`;
-      hero.appendChild(wave);
-      wave.addEventListener("animationend", () => wave.remove());
+      if (e.pointerType !== "mouse" || e.button !== 0 || e.target.closest("a, button")) return; // al tocco nessun effetto di clic
+      turnNo = (turnNo + 1) % SHAPES.length; left = 5; sizeV = -1.1; // si stringe un attimo, poi prende la forma
     });
-    const followSpeed = finePointer ? 0.06 : 0.09;
-    blobs[0].follow = followSpeed;
-    gsap.ticker.add((t) => {
-      if (!visible) return;
-      pulse *= 0.95;
-      ctx.clearRect(0, 0, W, H);
-      blobs.forEach((b, i) => {
-        if (b.follow) { b.x += (mouse.x - b.x) * b.follow; b.y += (mouse.y - b.y) * b.follow; }
-        else {
-          // giro a forma di "8" lento e sempre diverso per ogni pallina
-          b.x = b.hx + Math.sin(t * b.sp + b.ph) * b.ax;
-          b.y = b.hy + Math.sin(t * b.sp * 0.8 + b.ph * 1.3) * Math.cos(t * b.sp * 0.5) * b.ay * 1.4;
-        }
-        const R = b.r * Math.max(W, H) * (b.follow ? 1 + 0.4 * pulse : 1);
-        const g = ctx.createRadialGradient(b.x * W, b.y * H, 0, b.x * W, b.y * H, R);
-        g.addColorStop(0, `rgba(${b.c},0.85)`); g.addColorStop(1, `rgba(${b.c},0)`);
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x * W, b.y * H, R, 0, Math.PI * 2); ctx.fill();
+    const { clamp } = gsap.utils, ramp = (v) => { const q = clamp(0, 1, v); return q * q * (3 - 2 * q); };
+    const opt = { pixels: small ? 5e5 : 9e5, dim: 1, shape: finePointer ? shape : null, calm: 0, logo: new Float32Array(LOGOS.length * 3), word: lava };
+
+    /* loghi che nuotano: ognuno gira attorno al suo posto, si scansa dagli altri e resta dentro lo schermo.
+       Misure in "lati": 1 = radice di (larghezza x altezza), come le grandezze delle gocce */
+    const BIRTH = 3.6, side = { x: 1, y: 1, px: 1 }; // BIRTH = secondi perché siano nati tutti
+    const PAIRS = small ? 2 : 3; // quante coppie possono cercarsi insieme
+    let born = 0, pairs = [], rest = 0.2; // pairs = i due (o quattro) che si stanno cercando per fondersi: [grande, piccolo, secondi che restano]
+    const mateOf = (o) => { const p = pairs.find((q) => q[0] === o || q[1] === o); return p ? (p[0] === o ? p[1] : p[0]) : null; };
+    const finale = $("#finale-line");
+    const balls = LOGOS.map(([hx, hy, r]) => ({ hx, hy, r, R: r, x: null, y: 0, vx: 0, vy: 0, size: 1, grow: 0, wait: 0, spin: 0, over: false, into: null, m: 0, away: false, d: 0, D: 1, sp: 0, ox: 0, oy: 0, stay: 0, free: 0, soft: 1 }));
+    const moveLogos = (t, s) => {
+      const w = view.clientWidth, h = view.clientHeight;
+      side.x = Math.sqrt(w / h); side.y = 1 / side.x; side.px = Math.sqrt(w * h);
+      let keep = null;
+      if (!small && finale) {
+        const v = view.getBoundingClientRect(), f = finale.getBoundingClientRect(), half = Math.min(f.width / 2, f.height * 3.1), mid = f.left + f.width / 2 - v.left;
+        keep = { l: (mid - half) / side.px, r: (mid + half) / side.px, t: (f.top - v.top) / side.px, b: (f.bottom - v.top + 60) / side.px };
+      }
+      // fusioni: ogni tanto i due più vicini si cercano, si toccano e diventano un logo solo, più grande. Dopo un po' si ridividono
+      balls.forEach((o) => { o.free = Math.max(0, o.free - s); o.R = Math.sqrt(balls.reduce((v, q) => v + (q.into === o ? q.r * q.r * q.m : 0), o.r * o.r)); });
+      const parts = (o) => balls.filter((q) => q.into === o).length + 1;
+      if (born >= BIRTH && pairs.length < PAIRS && (rest -= s) <= 0) {
+        let best = 1e9, found = null;
+        balls.forEach((a) => balls.forEach((b) => {
+          if (a === b || a.r < b.r || a.into || b.into || a.wait > 0 || b.wait > 0 || a.free > 0 || b.free > 0 || parts(b) > 1 || parts(a) > 2 || mateOf(a) || mateOf(b)) return;
+          const d = Math.hypot(a.x - b.x, a.y - b.y) + 0.12 * (parts(a) - 1); if (d < best) { best = d; found = [a, b, 6]; } // meglio due singoli: così succede in più punti
+        }));
+        if (found) pairs.push(found);
+        rest = 0.7;
+      }
+      pairs = pairs.filter((p) => {
+        const [a, b] = p, d = Math.hypot(a.x - b.x, a.y - b.y);
+        if ((p[2] -= s) <= 0) { b.free = 1; return false; }
+        if (d >= (a.R + b.R) * 1.02) return true;
+        // si toccano: da qui conta solo la distanza tra i due centri, che continua alla velocità che aveva
+        b.into = a; b.m = 0; b.away = false; b.d = b.D = d; b.ox = (b.x - a.x) / d; b.oy = (b.y - a.y) / d;
+        b.sp = clamp(-0.14, -0.03, (b.vx - a.vx) * b.ox + (b.vy - a.vy) * b.oy); a.stay = 2.5 + 2 * Math.random();
+        return false;
       });
+      balls.forEach((o, i) => {
+        const hx = o.hx * side.x, hy = o.hy * side.y;
+        if (o.x === null || born < 0.1) { o.x = hx; o.y = hy; o.vx = o.vy = 0; o.into = null; o.m = 0; pairs = []; rest = 0.2; }
+        if (o.into) { // dentro un altro: d = distanza tra i centri, D = distanza a cui si toccano, m = quanto è assorbito (0-1)
+          const a = o.into;
+          if (!o.away && o.d <= 0 && (a.stay -= s) <= 0 && a.wait <= 0) { // è ora di uscire, dalla parte di casa sua
+            o.D = Math.sqrt(Math.max(a.r * a.r, a.R * a.R - o.r * o.r)) + o.r;
+            // prova 16 direzioni e sceglie quella con più spazio libero (a parità, verso casa): così nessuno la frena
+            const w = Math.atan2(hy - a.y, hx - a.x); let top = -1e9;
+            for (let k = 0; k < 16; k++) {
+              const g = w + k * Math.PI / 8, x = a.x + Math.cos(g) * o.D * 1.7, y = a.y + Math.sin(g) * o.D * 1.7;
+              let free = Math.min(x, side.x - x, y, side.y - y) - o.r;
+              balls.forEach((q) => { if (q !== o && q !== a && !q.into) free = Math.min(free, Math.hypot(x - q.x, y - q.y) - (o.r + q.R) * 1.6); });
+              if (keep) free = Math.min(free, Math.hypot(x - clamp(keep.l, keep.r, x), y - clamp(keep.t, keep.b, y)) - o.r * 1.7);
+              free = Math.min(free, 0.04) + 0.015 * Math.cos(g - w);
+              if (free > top) { top = free; o.ox = Math.cos(g); o.oy = Math.sin(g); }
+            }
+            o.away = true; a.stay = 1.6; o.sp = 0;
+          }
+          // una sola velocità dall'inizio alla fine: parte piano e resta costante, anche dopo il distacco
+          o.sp += ((o.away ? 0.075 : -0.075) - o.sp) * (1 - Math.exp(-1.8 * s)); o.d = Math.max(0, o.d + o.sp * s);
+          o.m = 1 - ramp(o.d / o.D); o.size = Math.sqrt(1 - o.m); o.grow = 0;
+          o.x = a.x + o.ox * o.d; o.y = a.y + o.oy * o.d;
+          const go = o.d > 0 ? o.sp : 0; o.vx = a.vx + o.ox * go; o.vy = a.vy + o.oy * go;
+          if (o.away && o.d >= o.D * 1.6) { o.into = null; o.free = 2.2; o.soft = 0; o.size = 1; }
+          return;
+        }
+        const mate = mateOf(o);
+        const a = t * (0.3 + 0.04 * (i % 4)) * (i % 2 ? 1 : -1) + i * 2.1 + 1.2 * Math.sin(t * 0.21 + i);
+        const hd = Math.hypot(hx - o.x, hy - o.y) || 1e-4, home = mate ? 0 : Math.min(hd, 0.3) / hd * 0.25; // a casa ci torna senza fretta
+        let ax = (hx - o.x) * home + Math.cos(a) * 0.06, ay = (hy - o.y) * home + Math.sin(a) * 0.06;
+        if (mate) { const dx = mate.x - o.x, dy = mate.y - o.y, d = Math.hypot(dx, dy) || 1e-4; ax += (dx / d * 0.05 - o.vx) * 2; ay += (dy / d * 0.05 - o.vy) * 2; } // si avvicinano a velocità costante
+        balls.forEach((q) => {
+          if (q === o || q === mate || q.x === null || q.into) return;
+          const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy) || 1e-4, gap = (o.R + q.R) * 1.6 - d;
+          if (gap > 0) { ax += dx / d * gap * 9; ay += dy / d * gap * 9; }
+        });
+        // su PC girano attorno al titolo dei contatti, così resta leggibile
+        if (keep) {
+          const cx = clamp(keep.l, keep.r, o.x), cy = clamp(keep.t, keep.b, o.y), dx = o.x - cx, dy = o.y - cy, d = Math.hypot(dx, dy), gap = o.R * 1.7 - d;
+          if (d < 1e-4) ax += (o.x < (keep.l + keep.r) / 2 ? -1 : 1) * 0.9; // finito dentro: esce dal lato più vicino
+          else if (gap > 0) { ax += dx / d * gap * 16; ay += dy / d * gap * 16; }
+        }
+        const m = o.R * 0.95;
+        ax += 14 * (Math.max(0, m - o.x) - Math.max(0, o.x - side.x + m)); ay += 14 * (Math.max(0, m - o.y) - Math.max(0, o.y - side.y + m));
+        // appena staccato continua per inerzia: le altre spinte tornano un po' alla volta, in 3 secondi
+        o.soft = Math.min(1, o.soft + s / 3); const ease = ramp(o.soft); ax *= ease; ay *= ease;
+        const slow = Math.exp(-0.9 * s * Math.max(0.25, ease));
+        o.vx = (o.vx + ax * s) * slow; o.vy = (o.vy + ay * s) * slow; o.x += o.vx * s; o.y += o.vy * s;
+        o.spin *= Math.exp(-2.6 * s);
+        // scoppiato: aspetta un attimo, poi ricresce da una gocciolina
+        if (o.wait > 0) { o.wait -= s; o.size = o.grow = 0; if (o.wait <= 0) o.spin = -Math.PI * 2; return; }
+        o.grow += (((o.over ? 1.1 : 1) - o.size) * 60 - o.grow * 13) * s; o.size += o.grow * s;
+      });
+    };
+    const logoAt = (e) => {
+      if (born < BIRTH - 0.6) return null;
+      const r = view.getBoundingClientRect(), x = (e.clientX - r.left) / side.px, y = (e.clientY - r.top) / side.px;
+      return balls.find((o) => o.wait <= 0 && !o.into && Math.hypot(o.x - x, o.y - y) < Math.max(o.R * 1.1, 24 / side.px)) || null;
+    };
+    const blocked = (e) => e.target.closest && e.target.closest("a, button, summary");
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse" || (born <= 0 && !root.classList.contains("on-logo"))) return;
+      const hit = blocked(e) ? null : logoAt(e);
+      balls.forEach((o) => { o.over = o === hit; });
+      root.classList.toggle("on-logo", !!hit);
+    }, { passive: true });
+    // clic (o tocco) su un logo: scoppia in goccioline, spinge via i vicini e poi ricresce facendo una capriola
+    flow.addEventListener("click", (e) => {
+      const o = blocked(e) ? null : logoAt(e); if (!o) return;
+      const r = view.getBoundingClientRect(), x = r.left + o.x * side.px, y = r.top + o.y * side.px, R = o.R * side.px;
+      o.wait = 0.55; o.over = false; root.classList.remove("on-logo"); if (fx) fx.music.pop();
+      pairs = pairs.filter((p) => p[0] !== o && p[1] !== o);
+      // se era grande si divide: ognuno dei piccoli che c'erano dentro rinasce per conto suo, tutto intorno
+      balls.filter((q) => q.into === o).forEach((q, i) => {
+        const a = Math.random() * 1.5 + i * 2.6;
+        q.into = null; q.m = 0; q.x = o.x + Math.cos(a) * o.R * 1.5; q.y = o.y + Math.sin(a) * o.R * 1.5; q.vx = Math.cos(a) * 0.12; q.vy = Math.sin(a) * 0.12; q.wait = 0.7 + i * 0.15; q.size = 0; q.free = 6;
+      });
+      o.free = 6;
+      balls.forEach((q) => {
+        if (q === o || q.into) return;
+        const dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy) || 1e-4, k = 0.4 * Math.exp(-d * 2.6);
+        q.vx += dx / d * k; q.vy += dy / d * k; q.spin += (dx > 0 ? 1 : -1) * k * 2.4;
+      });
+      splash(x, y, 12, R * 0.5, R * 2, R * 0.28);
     });
-  }
+    let place = -1; // punto della pagina: 0 prima sezione, 1 esempi, 2 metodo, 3 domande, 4 contatti (con le vie di mezzo)
+    const ok = CrickSlime.pool(cv, view, blobs, (t, dt) => {
+      const vh = view.offsetHeight;
+      let goal = ramp(-flow.getBoundingClientRect().top / hero.offsetHeight);
+      marks.forEach((m) => { goal += ramp((vh - m.getBoundingClientRect().top) / (vh * 0.85)); });
+      place = place < 0 ? goal : place + (goal - place) * (1 - Math.exp(-dt * 0.007)); // segue lo scroll con un filo di ritardo, da gelatina
+      const n = Math.min(3, Math.floor(place)), p = clamp(0, 1, place - n);
+      const mix = (a, b) => a + (b - a) * p;
+      opt.dim = mix(LIGHT[n], LIGHT[n + 1]);
+      const shop = place < 1 ? place : Math.max(0, 2 - place); // quanto siamo dentro gli esempi
+
+      // la forma ci arriva con una molla morbida, a piccoli passi così resta stabile anche se un fotogramma salta
+      left = Math.max(0, left - dt / 1000);
+      const want = left > 0 ? SHAPES[turnNo] : ROUND, s = Math.min(0.05, dt / 1000) / 3;
+      for (let k = 0; k < 3; k++) {
+        form.forEach((v, j) => { formV[j] += ((want[j] - v) * 42 - formV[j] * 8.5) * s; form[j] = v + formV[j] * s; });
+        sizeV += (((left > 0 ? 1.22 : 1) - size) * 42 - sizeV * 8.5) * s; size += sizeV * s;
+      }
+      const sway = 0.12 * Math.sin(t * 0.9); // dondola appena
+      for (let j = 0; j < form.length; j += 2) {
+        const c = Math.cos(sway * (j / 2 + 1)), z = Math.sin(sway * (j / 2 + 1));
+        shape[j] = form[j] * c - form[j + 1] * z; shape[j + 1] = form[j + 1] * c + form[j] * z;
+      }
+      const grow = Math.max(0, 1 - place) * size; // scendendo si ritira
+      const go = 1 - Math.exp(-dt * 0.0018); // inseguimento pigro, da gelatina
+      const thump = 1 + 0.07 * (fx ? fx.music.level : 0); // con la musica accesa respirano a tempo
+      // loghi: nascono con calma, a tempo e non con lo scroll. Una goccia dopo l'altra si stacca, poi compare la C
+      born = clamp(0, BIRTH, born + (place > 3.4 ? dt / 1000 : -dt / 450));
+      if (born > 0) moveLogos(t, Math.min(0.05, dt / 1000));
+      opt.calm = ramp((born - 0.6) / 1.8); opt.dim += (1 - opt.dim) * opt.calm;
+      const logo = (b, i) => {
+        if (born <= 0) { opt.logo[i * 3] = 0; return; }
+        const o = balls[i], s = ramp((born - i * 0.09) / 1.8);
+        b.x += (o.x / side.x - b.x) * s; b.y += (o.y / side.y - b.y) * s; b.r = Math.max(0.002, b.r + ((o.into ? o.r : o.R) * o.size - b.r) * s);
+        if (o.size < 0.03 && s > 0.99) b.x = b.y = FAR;
+        opt.logo[i * 3] = ramp((born - 1.5 - i * 0.07) / 1.3); opt.logo[i * 3 + 1] = 0.2 * Math.sin(t * 0.45 + i * 1.7) + o.vx * 1.4 + o.spin;
+        opt.logo[i * 3 + 2] = o.into ? 1 - ramp(o.m / 0.35) : 1; // chi viene assorbito perde subito la sua C
+      };
+      blobs.forEach((b, i) => {
+        if (b.follow) {
+          b.fx += (mouse.x - b.fx) * go; b.fy += (mouse.y - b.fy) * go;
+          b.r = Math.max(0.002, b.r0 * grow) * thump;
+          b.x = grow < 0.02 ? FAR : b.fx; b.y = grow < 0.02 ? FAR : b.fy;
+          if (born > 0) { b.x = balls[i].x / side.x; b.y = balls[i].y / side.y; b.r = 0.002; } // questa nasce da zero, gia' al suo posto
+          logo(b, i); if (born > 0) b.r *= thump;
+          return;
+        }
+        const u = b.at[n], w = b.at[n + 1];
+        b.x = mix(u[0], w[0]) + Math.sin(t * b.sp + i * 1.7) * mix(u[2], w[2]);
+        b.y = mix(u[1], w[1]) + Math.sin(t * b.sp * 0.8 + i * 2.21) * mix(u[3], w[3]);
+        b.r = mix(u[4], w[4]);
+        logo(b, i);
+        b.r *= thump;
+        // mentre la bolla del mouse ha una forma, le gocce vicine si fanno da parte: così la sagoma si legge
+        const calm = clamp(0, 1, (size - 1) / 0.22) * Math.max(0, 1 - place * 2);
+        if (calm > 0.01) {
+          const f = blobs[0], kx = Math.sqrt(cv.width / cv.height), dx = (b.x - f.fx) * kx, dy = (b.y - f.fy) / kx, far = Math.hypot(dx, dy) || 1e-4;
+          const gap = f.r0 * 1.22 * 1.75 + b.r * 1.3, push = Math.max(0, gap - far) * calm / far;
+          b.x += dx * push / kx; b.y += dy * push * kx;
+        }
+        // dietro gli esempi prende il colore dell'attività, una goccia dopo l'altra
+        const tone = slime.tone ? slime.tone(b.k) : b.c0, e = 1 - Math.exp(-dt * (0.0045 - i * 0.0003));
+        for (let j = 0; j < 3; j++) { b.tone[j] += (tone[j] - b.tone[j]) * e; b.c[j] = b.c0[j] + (b.tone[j] - b.c0[j]) * shop; }
+      });
+
+      // caricamento: finché la parola è intera le gocce ribollono attorno alle lettere, poi volano ai posti decisi qui sopra
+      if (lava && lava.live !== false) {
+        const mid = innerHeight / 2 / vh, wide = lava.wide || 0.4, q = lava.mess;
+        if (lava.boom >= 0) lava.boom += dt / 1000;
+        if (lava.on === 0 && lava.boom < 0) { blobs.forEach((b) => { b.x = b.y = FAR; }); return; } // parola semplice: le gocce aspettano
+        blobs.forEach((b, i) => {
+          if (lava.boom < 0 || !b.sr) {
+            // ogni goccia nasce dal lato della parola dove poi andrà: così allo scoppio nessuna attraversa le altre
+            if (!b.seat) blobs.map((q) => q).sort((p, q) => p.x - q.x).forEach((q, j) => { q.seat = [(j + 0.5) / blobs.length, q.y > mid ? 1 : -1]; });
+            const [u, up] = b.seat;
+            b.sx = 0.5 + (u - 0.5) * wide * 1.02 + Math.sin(t * 2.1 + i * 2) * 0.012 * q;
+            b.sy = mid + up * (0.03 + 0.075 * q * (0.5 + 0.5 * Math.sin(t * (3 + 0.4 * i) + i * 1.7)));
+            b.sr = 0.002 + q * (0.017 + 0.017 * Math.sin(t * 4.2 + i * 2.4));
+          }
+          // una spinta sola: prima si gonfiano (e inghiottono le lettere), poi scivolano al loro posto e rallentano, senza rimbalzi
+          const e = Math.max(0, lava.boom), move = 1 - (1 + 5.2 * e) * Math.exp(-5.2 * e), fill = 1 - (1 + 10 * e) * Math.exp(-10 * e);
+          b.x = b.sx + (b.x - b.sx) * move; b.y = b.sy + (b.y - b.sy) * move; b.r = b.sr + (b.r - b.sr) * fill;
+        });
+        if (lava.boom > 2.4) lava.live = false;
+      }
+    }, gsap.ticker, opt);
+    if (ok) flow.classList.add("has-slime");
+    if (lava && ok) Promise.race([lava.ready, new Promise((r) => setTimeout(() => r(false), 1500))]).then((w) => lava.start(w));
+    else if (lava) lava.start(false);
+  } else if (lava) lava.start(false);
 
   /* ---------- 4. Pulsanti magnetici ---------- */
   if (finePointer) {
@@ -463,8 +660,8 @@ if (mailBtn) {
     });
   }
 
-  /* ---------- 5. Esempi: mirino fisso, striscia di foto che scorre (solo PC) ----------
-     Reference: ORYZO (mirino da editor, foto che passano sotto, lampo di luce)
+  /* ---------- 5. Esempi: striscia di foto che scorre, con l'etichetta di quella al centro ----------
+     Reference: ORYZO (foto che passano, lampo di luce)
      e Tikka (nome gigante con l'eco, il mondo cambia colore). */
   const mm = gsap.matchMedia();
   // PC: le foto scorrono scendendo con la rotella. Telefono: si sfogliano col dito, da destra a sinistra.
@@ -473,11 +670,8 @@ if (mailBtn) {
     const works = $(".works"), pin = $(".works-pin"), track = $("#vf-track");
     const cards = [...track.children];
     const nameEl = $("#vf-name"), tag = $("#vf-tag"), title = $("#vf-title"), feats = $("#vf-feats");
-    const countEl = $("#vf-count"), list = [...document.querySelectorAll("#vf-list li")], flash = $("#vf-flash");
+    const countEl = $("#vf-count"), list = [...document.querySelectorAll("#vf-list li")], flash = $("#vf-flash"), dots = [...$("#vf-dots").children];
     const frame = $(".vf-frame");
-    const sizeEl = $("#vf-size");
-    const showSize = () => { sizeEl.textContent = `${cards[0].offsetWidth} × ${cards[0].offsetHeight}`; };
-    showSize(); addEventListener("resize", showSize);
     const VARS = ["--pb", "--pi", "--pa", "--pf", "--pw", "--pg", "--pn"];
 
     const centerOf = (i) => cards[i].offsetLeft + cards[i].offsetWidth / 2;
@@ -491,14 +685,14 @@ if (mailBtn) {
       const card = cards[i], cs = getComputedStyle(card);
       VARS.forEach((v) => works.style.setProperty(v, cs.getPropertyValue(v)));
       const name = card.dataset.name;
-      nameEl.textContent = name; nameEl.dataset.text = name;
+      nameEl.textContent = name;
       tag.textContent = card.dataset.kind;
       title.textContent = card.querySelector("figcaption span").textContent;
       feats.innerHTML = card.querySelector("figcaption ul").innerHTML;
       countEl.textContent = i + 1;
       list.forEach((li, k) => li.classList.toggle("on", k === i));
+      dots.forEach((d, k) => d.classList.toggle("on", k === i));
       if (first) return;
-      gsap.fromTo(nameEl, { yPercent: 35, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.7, ease: "expo.out", overwrite: true });
       gsap.fromTo(".vf-now > *", { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out", stagger: 0.06, overwrite: true });
       gsap.fromTo(flash, { opacity: 0.55 }, { opacity: 0, duration: 0.6, ease: "power2.out", overwrite: true });
     };
@@ -519,7 +713,9 @@ if (mailBtn) {
       });
     } else {
       // swipe col dito: la foto segue il dito, al rilascio scatta sulla successiva o precedente
-      const hint = $("#vf-swipe");
+      const hint = $("#vf-drag");
+      let nudge = null; // invito in corso
+      const stopHint = () => { if (nudge) { nudge.kill(); nudge = null; gsap.to(hint, { opacity: 0, duration: 0.2, overwrite: true }); } };
       let idx = 0, on = false, decided = false, horiz = false;
       let sx = 0, sy = 0, baseX = 0, lastX = 0, lastT = 0, vel = 0, used = false;
       const go = (i) => {
@@ -528,6 +724,7 @@ if (mailBtn) {
       };
       const down = (e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (nudge) nudge.pause(); // col dito sopra l'invito aspetta
         on = true; decided = false; horiz = false;
         sx = lastX = e.clientX; sy = e.clientY; lastT = performance.now(); vel = 0;
         baseX = gsap.getProperty(track, "x");
@@ -538,7 +735,8 @@ if (mailBtn) {
         if (!decided) {
           if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
           decided = true; horiz = Math.abs(dx) > Math.abs(dy) * 1.3;
-          if (!horiz) { on = false; return; } // movimento verticale: lascio scorrere la pagina
+          if (!horiz) { on = false; if (nudge) nudge.play(); return; } // movimento verticale: lascio scorrere la pagina
+          used = true; stopHint(); // ha capito: l'invito non torna più
           gsap.killTweensOf(track); pin.classList.add("dragging");
           try { pin.setPointerCapture(e.pointerId); } catch (_) {}
         }
@@ -553,7 +751,7 @@ if (mailBtn) {
       const up = () => {
         if (!on) return;
         on = false; pin.classList.remove("dragging");
-        if (!horiz) return;
+        if (!horiz) { if (nudge) nudge.play(); return; }
         const dx = lastX - sx;
         let i = active;
         if (i === idx) {
@@ -562,7 +760,6 @@ if (mailBtn) {
           else if (dx > 80 || (dx > 25 && vel > 0.6)) i = idx - 1;
         }
         go(i);
-        if (!used && i !== 0) { used = true; hint && hint.classList.add("gone"); }
       };
       const fit = () => gsap.set(track, { x: xFor(idx) });
       pin.addEventListener("pointerdown", down);
@@ -571,14 +768,24 @@ if (mailBtn) {
       pin.addEventListener("pointercancel", up);
       pin.addEventListener("dragstart", (e) => e.preventDefault());
       addEventListener("resize", fit);
-      // appena la sezione entra: la striscia fa un piccolo cenno verso sinistra, per far capire che si sfoglia
+      // invito a sfogliare: una goccia preme sulla foto, si allunga verso sinistra e si tira dietro la striscia.
+      // Si ripete ogni tanto finché non si sfoglia la prima volta
+      const invite = () => {
+        const shut = "inset(0px 0px 0px 116px round 26px)", open = "inset(0px 0px 0px 0px round 26px)", gone = "inset(0px 116px 0px 0px round 26px)";
+        nudge = gsap.timeline({ delay: 1.1, repeat: -1, repeatDelay: 3.2 })
+          .set(hint, { x: 34, scale: 1.25, clipPath: shut, transformOrigin: "84% 50%" })
+          .to(hint, { opacity: 1, scale: 1, duration: 0.28, ease: "power2.out" })
+          .to(hint, { clipPath: open, x: 0, duration: 0.55, ease: "power3.inOut" }, "+=0.05")
+          .to(track, { x: () => xFor(0) - cards[0].offsetWidth * 0.115, duration: 0.55, ease: "power3.inOut" }, "<")
+          .to(hint, { clipPath: gone, x: -34, duration: 0.5, ease: "power3.inOut" }, "+=0.7")
+          .to(hint, { opacity: 0, duration: 0.22, ease: "power2.in" }, "-=0.2")
+          .to(track, { x: () => xFor(0), duration: 0.6, ease: "power3.out" }, "-=0.25");
+      };
       const peek = ScrollTrigger.create({
-        trigger: works, start: "top 55%", once: true,
-        onEnter: () => {
+        trigger: works, start: "top 35%", end: "bottom 60%",
+        onToggle: (s) => {
           if (used) return;
-          gsap.timeline()
-            .to(track, { x: xFor(0) - 46, duration: 0.45, ease: "power2.out", delay: 0.3 })
-            .to(track, { x: xFor(0), duration: 0.7, ease: "expo.out" });
+          if (s.isActive) invite(); else { stopHint(); gsap.to(track, { x: xFor(0), duration: 0.3, overwrite: true }); }
         },
       });
       swipeOff = () => {
@@ -587,21 +794,25 @@ if (mailBtn) {
         pin.removeEventListener("pointerup", up);
         pin.removeEventListener("pointercancel", up);
         removeEventListener("resize", fit);
-        peek.kill(); pin.classList.remove("dragging");
+        peek.kill(); stopHint(); pin.classList.remove("dragging");
       };
     }
 
-    // ogni fotogramma: la foto nel mirino è grande e a colori, le altre piccole, inclinate e spente
-    let lastX = null, lastW = 0;
+    // ogni fotogramma: la foto al centro è grande e a colori, le altre piccole, inclinate e spente
+    // le misure si rileggono solo quando cambia la finestra: leggerle a ogni foto rallentava lo scorrimento
+    let lastX = null, mids = [], half = 0, step = 1;
+    const sizes = new ResizeObserver(() => {
+      half = pin.clientWidth / 2; mids = cards.map((_, i) => centerOf(i));
+      step = cards[0].offsetWidth + parseFloat(getComputedStyle(track).columnGap || 0); lastX = null;
+    });
+    sizes.observe(pin); sizes.observe(cards[0]);
     const update = () => {
       const tx = gsap.getProperty(track, "x");
-      if (tx === lastX && pin.clientWidth === lastW) return;
-      lastX = tx; lastW = pin.clientWidth;
-      const c = pin.clientWidth / 2;
-      const step = cards[0].offsetWidth + parseFloat(getComputedStyle(track).columnGap || 0);
+      if (tx === lastX || !mids.length) return;
+      lastX = tx;
       let best = 0, bestD = Infinity;
       cards.forEach((card, i) => {
-        const d = centerOf(i) + tx - c;
+        const d = mids[i] + tx - half;
         const n = Math.min(1, Math.abs(d) / step);
         // su telefono le foto vicine restano più grandi e più chiare, così si vedono spuntare ai bordi
         card.style.transform = phone
@@ -612,41 +823,291 @@ if (mailBtn) {
         if (Math.abs(d) < bestD) { bestD = Math.abs(d); best = i; }
       });
       setActive(best);
-      // il mirino compare solo quando una foto è centrata bene
+      // l'etichetta compare solo quando una foto è centrata bene (con lo slime la muove il punto 5b)
       frame.classList.toggle("on", bestD / step < 0.06);
     };
     gsap.ticker.add(update);
 
     return () => {
-      gsap.ticker.remove(update);
+      gsap.ticker.remove(update); sizes.disconnect();
       swipeOff();
       cards.forEach((c) => { c.style.transform = ""; c.style.removeProperty("--dim"); c.classList.remove("dim"); });
       VARS.forEach((v) => works.style.removeProperty(v));
     };
   });
 
-  /* ---------- 6. Nastro: accelera e si piega con la velocità dello scroll ---------- */
-  const mq = $("#mq-track");
-  if (mq) {
-    const set = mq.querySelector(".mq-set");
-    const copy = set.cloneNode(true); copy.setAttribute("aria-hidden", "true"); mq.appendChild(copy);
-    let x = 0, dir = -1, skew = 0, vis = false;
-    new IntersectionObserver(([e]) => { vis = e.isIntersecting; }).observe(mq);
-    // telefono: velocità fissa, lo scroll non lo accelera né lo piega
-    const mqPhone = matchMedia("(max-width: 860px), (hover: none)");
-    gsap.ticker.add((time, dt) => {
-      if (!vis) return;
-      if (mqPhone.matches) {
-        x = gsap.utils.wrap(-set.offsetWidth, 0, x - 1.1 * (dt / 16.7));
-        mq.style.transform = `translate3d(${x}px,0,0)`;
-        return;
-      }
-      const v = lenis ? lenis.velocity : 0;
-      if (v > 0.5) dir = -1; else if (v < -0.5) dir = 1;
-      x = gsap.utils.wrap(-set.offsetWidth, 0, x + dir * (1.2 + Math.min(Math.abs(v), 60) * 0.6) * (dt / 16.7));
-      skew += (gsap.utils.clamp(-16, 16, -v * 0.7) - skew) * 0.12;
-      mq.style.transform = `translate3d(${x}px,0,0) skewX(${skew}deg)`;
+  /* ---------- 5b. Esempi di slime: foto gelatinose ----------
+     Le foto vere restano nella pagina (testi, misure, swipe): quando la gelatina è pronta diventano
+     trasparenti e le ridisegna la scheda grafica nello stesso punto. Scorrendo tremano, ma non si
+     toccano mai: tra una foto e l'altra resta sempre uno spazio. Senza WebGL la sezione resta com'era. */
+  (async () => {
+    const works = $(".works"), pin = $(".works-pin"), track = $("#vf-track"), cards = [...track.children];
+    const phoneMq = matchMedia("(max-width: 860px)");
+    const hex = (v) => { const n = parseInt(v.trim().slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+    const main = cards.map((c) => hex(c.style.getPropertyValue("--pg")));
+    const light = cards.map((c) => hex(c.style.getPropertyValue("--pn")));
+
+    /* --- misure delle foto (si rileggono solo quando cambia la finestra) --- */
+    let M = null;
+    const measure = () => {
+      M = { W: pin.clientWidth, H: pin.clientHeight, w: cards[0].offsetWidth, h: cards[0].offsetHeight,
+        x: cards.map((c) => c.offsetLeft + c.offsetWidth / 2), y: track.offsetTop + cards[0].offsetTop + cards[0].offsetHeight / 2 };
+      M.step = cards[1].offsetLeft - cards[0].offsetLeft;
+    };
+    measure();
+
+    /* --- colore dell'attività al centro, per le gocce sullo sfondo (disegnate al punto 2) --- */
+    slime.tone = (k) => {
+      const x = M.W / 2 - gsap.getProperty(track, "x");
+      const i = M.x.reduce((best, v, j) => (Math.abs(v - x) < Math.abs(M.x[best] - x) ? j : best), 0);
+      return main[i].map((v, j) => (k === 0 ? v : k === 1 ? v * 0.45 + light[i][j] * 0.55 : v * 0.55));
+    };
+
+    // le schermate dei siti si scaricano tutte insieme, ma solo dopo che la prima pagina è pronta
+    const fetchShots = () => cards.forEach((c) => { $("img", c).loading = "eager"; });
+    if (document.readyState === "complete") fetchShots(); else addEventListener("load", fetchShots, { once: true });
+
+    /* --- foto gelatinose --- */
+    const cv = document.createElement("canvas");
+    cv.className = "vf-jelly"; cv.setAttribute("aria-hidden", "true");
+    const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+    if (!gl || !window.CrickSlime) return;
+    const N = cards.length;
+    const FRAG = `
+precision highp float;
+uniform vec2 res, size; uniform float dpr, t, amp, puff, lean;
+uniform vec4 card[${N}];   // centro x, centro y, scala, rotazione
+uniform float far[${N}];   // 0 = al centro, 1 = accanto
+uniform vec3 tint[${N}];
+uniform float shade;
+uniform vec4 label;        // etichetta che esce dalla foto: centro, mezza misura
+uniform sampler2D shot[${N}];   // schermata (o fotogramma del video) di ogni sito
+vec2 local(vec2 p, vec4 c) {
+  vec2 v = p - c.xy; float a = cos(c.w), b = sin(c.w);
+  v = vec2(a * v.x + b * v.y, -b * v.x + a * v.y) / c.z;
+  float y = v.y / (size.y * .5); v.x += lean * y * y;   // in movimento le punte restano indietro
+  return v;
+}
+float box(vec2 v, float s) { vec2 q = abs(v) - size * .5 + 22.; return (length(max(q, 0.)) + min(max(q.x, q.y), 0.) - 22.) * s; }
+float smax(float a, float b) { float h = max(8. - abs(a - b), 0.) / 8.; return max(a, b) + h * h * 2.; }
+vec2 wobble(vec2 p) {
+  return amp * vec2(sin(p.y * .022 + t * 1.3) + .5 * sin(p.y * .05 - t), cos(p.x * .02 - t * 1.1) + .5 * cos(p.x * .046 + t * .9));
+}
+float tag(vec2 p) { vec2 q = abs(p - label.xy) - label.zw + label.w; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - label.w; }
+float field(vec2 p) {
+  vec2 q = p + wobble(p); float d = 1e4, d2 = 1e4;   // foto piu vicina e seconda
+  for (int i = 0; i < ${N}; i++) { float b = box(local(q, card[i]), card[i].z); d2 = min(d2, max(d, b)); d = min(d, b); }
+  d = smax(d - puff, (d - d2) * .5 + 5.);   // a meta strada ognuna si ferma: resta sempre uno spazio
+  float l = tag(p + wobble(p) * .5), h = max(24. - abs(d - l), 0.) / 24.;
+  return min(d, l) - h * h * 6.;            // l etichetta resta attaccata alla foto con un collo di slime
+}
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) / dpr;
+  float d = field(p);
+  if (d > 1.) { gl_FragColor = vec4(0.); return; }   // niente ombra: sopra le gocce dello sfondo sembrava un alone sporco
+  float e = 1.5;
+  vec2 g = vec2(field(p + vec2(e, 0.)) - d, field(p + vec2(0., e)) - d) / e;
+  float h = 1. - clamp(-d / 20., 0., 1.);
+  vec3 n = normalize(vec3(g.x * h, -g.y * h, sqrt(max(.03, 1. - h * h))));
+  vec3 L = normalize(vec3(-.45, .7, .55));
+  float l = max(dot(n, L), 0.), s = max(dot(reflect(vec3(0., 0., -1.), n), L), 0.);
+  // foto e colore del bordo: vicino al confine si mescolano
+  vec2 w1 = wobble(p); float near = 1e4, sum = 0.; vec3 photo = vec3(0.), c = vec3(0.);
+  for (int i = 0; i < ${N}; i++) {
+    float b = box(local(p + w1, card[i]), card[i].z), w = exp(-clamp(b, -60., 90.) / 1.5);
+    vec2 uv = clamp(local(p + w1 * .35, card[i]) / size + .5, vec2(.004), vec2(.996));
+    vec3 x = texture2D(shot[i], uv).rgb;
+    x = mix(x, vec3(dot(x, vec3(.3, .59, .11))), smoothstep(.25, .65, far[i]));
+    x = mix(x, vec3(.05), shade * far[i]);
+    photo += x * w; c += tint[i] * (1. - .35 * far[i]) * w; sum += w; near = min(near, b);
+  }
+  photo /= sum; c /= sum;
+  float shine = clamp((s - .95) / .03, 0., 1.);
+  vec3 jelly = c * (.36 + .62 * l) + (c * .5 + .5) * (pow(1. - n.z, 2.) * .3 + pow(s, 8.) * .16);
+  // dentro l etichetta: cuore scuro come le gocce dello sfondo, cosi il testo si legge
+  float heart = (1. - smoothstep(-11., -3., tag(p + w1 * .5))) * smoothstep(-2., 6., near);
+  jelly = mix(jelly, c * .24, heart);
+  float inside = (1. - smoothstep(-17., -7., d)) * (1. - smoothstep(-10., 2., near));
+  vec3 col = mix(jelly, photo, inside) + shine * (.7 - .3 * inside);
+  float m = 1. - smoothstep(-.6, .6, d);
+  gl_FragColor = vec4(min(col, 1.) * m, m);
+}`;
+    const pr = await CrickSlime.link(gl, FRAG); // si prepara in disparte, senza fermare l'entrata della pagina
+    if (!pr) return;
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const U = {};
+    ["res", "size", "dpr", "t", "amp", "puff", "lean", "card", "far", "tint", "shade", "label", "shot"].forEach((q) => { U[q] = gl.getUniformLocation(pr, q); });
+    gl.uniform1iv(U.shot, cards.map((_, i) => i));
+    gl.uniform3fv(U.tint, new Float32Array(main.flatMap((c) => c.map((v) => v / 255))));
+    // una casella per ogni sito: prima c'è la schermata ferma, poi i fotogrammi del suo video
+    cards.forEach((_, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([q, r]) => gl.texParameteri(gl.TEXTURE_2D, q, r));
     });
+
+    let dpr = 1, ready = false, visible = false, shotKey = "", dead = false;
+    const imgs = cards.map((c) => $("img", c));
+
+    /* --- i siti si muovono: si anima solo quello al centro, gli altri restano fermi dove erano ---
+       I video partono dalla stessa immagine ferma, quindi l'inizio non si nota. Se il telefono non fa
+       partire i video (risparmio energetico o dati) resta la schermata ferma. */
+    const saver = navigator.connection && navigator.connection.saveData;
+    const clips = []; let playing = -1;
+    const clip = (i) => {
+      if (saver || i < 0 || i >= N) return null;
+      if (clips[i]) return clips[i];
+      const v = document.createElement("video");
+      v.muted = v.defaultMuted = v.playsInline = v.loop = true; v.preload = "auto"; v.src = imgs[i].getAttribute("src").replace("sito-", "clip-").replace(".webp", ".mp4?v=3"); // img/sito-x.webp ha il suo img/clip-x.mp4
+      const o = clips[i] = { v, fresh: false, used: false };
+      if (v.requestVideoFrameCallback) { const on = () => { o.fresh = true; v.requestVideoFrameCallback(on); }; v.requestVideoFrameCallback(on); }
+      else { let was = -1; o.poll = () => { if (v.currentTime !== was) { was = v.currentTime; o.fresh = true; } }; }
+      return o;
+    };
+    const direct = (i) => { // i = sito da animare, -1 = nessuno
+      if (i === playing) return;
+      if (playing >= 0 && clips[playing]) clips[playing].v.pause();
+      playing = i;
+      const o = clip(i); if (!o) return;
+      o.v.play().catch(() => {});
+      clip(i + 1); // il prossimo si scarica intanto
+    };
+    const upload = () => {
+      const o = clips[playing]; if (!o) return;
+      if (o.poll) o.poll();
+      if (!o.fresh || o.v.readyState < 2) return;
+      o.fresh = false; o.used = true;
+      gl.activeTexture(gl.TEXTURE0 + playing);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, o.v);
+    };
+    new IntersectionObserver((es, io) => {
+      if (!es[es.length - 1].isIntersecting) return;
+      io.disconnect();
+      if (document.readyState === "complete") clip(0); else addEventListener("load", () => clip(0), { once: true });
+    }, { rootMargin: "-20px 0px" }).observe(works); // si scarica solo quando si comincia a scendere
+    // e parte solo quando la sezione occupa metà schermo: così si vede dall'inizio
+    let seen = false;
+    new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; }, { rootMargin: "-35% 0px" }).observe(works);
+    const dots = [...$("#vf-dots").children]; // la goccia accesa si riempie insieme al video
+
+    // schermate ferme ritagliate come "object-fit: cover"
+    const paint = async () => {
+      const w = Math.round(M.w * dpr), h = Math.round(M.h * dpr), key = w + "x" + h;
+      if (key === shotKey) return;
+      const c2 = document.createElement("canvas"); c2.width = w; c2.height = h;
+      const x2 = c2.getContext("2d");
+      for (const [i, im] of imgs.entries()) {
+        if (clips[i] && clips[i].used) continue; // qui c'è già il video
+        if (!ready) await new Promise((ok) => setTimeout(ok, 30)); // la prima volta una alla volta, senza fermare la pagina
+        const z = Math.max(w / im.naturalWidth, h / im.naturalHeight), sw = w / z, sh = h / z;
+        x2.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, 0, 0, w, h);
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, c2);
+      }
+      shotKey = key;
+    };
+    const fit = () => {
+      if (dead) return;
+      measure();
+      dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((phoneMq.matches ? 1.2e6 : 1.7e6) / (M.W * M.H))) * (window.CrickSlime ? CrickSlime.quality.k : 1);
+      const w = Math.round(M.W * dpr), h = Math.round(M.H * dpr);
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      gl.viewport(0, 0, w, h); gl.uniform2f(U.res, M.W * dpr, M.H * dpr); gl.uniform1f(U.dpr, dpr); gl.uniform2f(U.size, M.w, M.h);
+      if (ready) paint();
+    };
+    track.after(cv); fit();
+    new ResizeObserver(fit).observe(pin);
+    // conta l'ultimo avviso (possono arrivarne due insieme); il margine evita il caso "bordo contro bordo" a 1080px
+    new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; if (!visible) direct(-1); }, { rootMargin: "80px" }).observe(works);
+    Promise.all(imgs.map((im) => (im.complete ? Promise.resolve() : new Promise((ok, no) => { im.addEventListener("load", ok, { once: true }); im.addEventListener("error", no, { once: true }); })))).then(async () => {
+      await paint(); ready = true; paint(); draw(gsap.ticker.time, 16); works.classList.add("jelly");
+    }).catch(() => { dead = true; cv.remove(); }); // foto mancante o bloccata: restano quelle normali
+    cv.addEventListener("webglcontextlost", () => { dead = true; works.classList.remove("jelly"); cv.remove(); $("#vf-tag").style.cssText = ""; });
+
+    const cardU = new Float32Array(N * 4), farU = new Float32Array(N);
+    let last = null, lean = 0, push = 0;
+    // etichetta: esce dalla foto quando è al centro e ci rientra appena si sfoglia. out = quanto è uscita (molla)
+    const tag = $("#vf-tag");
+    let out = 0, outV = 0, words = "", tw = 0, th = 40, tagW = 0;
+    addEventListener("resize", () => { words = ""; });
+    function draw(t, dt) {
+      const phone = phoneMq.matches, tx = gsap.getProperty(track, "x"), f = Math.min(3, dt / 16.7);
+      // elasticità: con la velocità la foto si piega, da ferma torna dritta con un piccolo tremolio
+      const v = last === null ? 0 : (tx - last) / Math.max(0.5, f); last = tx;
+      const goal = gsap.utils.clamp(-1, 1, v / 22) * M.w * 0.085;
+      push = (push + (goal - lean) * 0.10 * f) * Math.pow(0.78, f); lean += push * f;
+      let best = 1, off = 0, mid = 0; // foto più vicina al centro: quanto è lontana (0-1) e di quanti pixel
+      for (let i = 0; i < N; i++) {
+        const d = M.x[i] + tx - M.W / 2, n = Math.min(1, Math.abs(d) / M.step); // stessi numeri della striscia vera
+        cardU.set([M.W / 2 + d, M.y, 1 - (phone ? 0.1 : 0.24) * n, Math.sign(d) * n * (phone ? 2.5 : 5) * Math.PI / 180], i * 4);
+        farU[i] = n; if (n < best) { best = n; off = d; mid = i; }
+      }
+      if (visible) direct(seen && best < 0.3 ? mid : -1); // appena si sfoglia il video si ferma, quando arriva l'altro parte il suo
+      upload();
+      if (phone && playing >= 0 && clips[playing]) { const c = clips[playing].v; dots[playing].style.setProperty("--go", (c.currentTime / (c.duration || 1)).toFixed(3)); }
+      let mv = Math.min(1, best * 2); mv = mv * mv * (3 - 2 * mv); // 0 = foto centrata, 1 = a metà strada
+      const s = Math.min(0.033, dt / 1000);
+      outV += (((best < 0.14 ? 1 : 0) - out) * 150 - outV * 19) * s; out += outV * s;
+      if (words !== tag.textContent) { words = tag.textContent; tw = tag.offsetWidth; th = tag.offsetHeight; }
+      tagW += (tw - tagW) * (out < 0.1 ? 1 : 1 - Math.exp(-dt * 0.012));
+      // segue la sua foto, e a metà strada tra due foto è già tutta rientrata anche scorrendo in fretta
+      const o = Math.max(0, out) * gsap.utils.clamp(0, 1, (0.44 - best) / 0.26), side = phone ? 1 : -1; // computer: sopra la foto, telefono: sotto
+      const rest = M.h / 2 + 8 + th / 2, hide = M.h * 0.43 - th * 0.9;
+      const lh = th / 2 * (0.7 + 0.3 * Math.min(1, o));
+      gl.uniform4f(U.label, M.W / 2 + off, M.y + side * (hide + (rest - hide) * o), Math.max(lh, tagW / 2 * (0.45 + 0.55 * o)), lh);
+      tag.style.opacity = gsap.utils.clamp(0, 1, (o - 0.6) / 0.35).toFixed(3);
+      tag.style.transform = `translate(${off.toFixed(1)}px, ${(-side * (1 - o) * (rest - hide)).toFixed(1)}px)`;
+      gl.uniform1f(U.t, t % 1000);
+      gl.uniform1f(U.amp, 2.2 + 4 * mv); gl.uniform1f(U.puff, 6); gl.uniform1f(U.lean, lean);
+      gl.uniform1f(U.shade, (phone ? 0.3 : 0.5) * (1 - 0.75 * CrickSlime.day.v)); gl.uniform4fv(U.card, cardU); gl.uniform1fv(U.far, farU);
+      gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      // disegno solo la fascia delle foto
+      const y0 = Math.max(0, Math.floor((M.H - M.y - M.h / 2 - 80) * dpr)), y1 = Math.min(cv.height, Math.ceil((M.H - M.y + M.h / 2 + 80) * dpr));
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y0, cv.width, y1 - y0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    // mentre si sfoglia si disegna a ogni fotogramma; da ferme bastano 60-95 volte al secondo
+    let held = 0;
+    gsap.ticker.add((t, dt) => {
+      if (!visible || !ready || dead) return;
+      held += dt;
+      if (held < 10.5 && gsap.getProperty(track, "x") === last) return;
+      draw(t, held); held = 0;
+    });
+    if (window.CrickSlime) CrickSlime.quality.on.add(fit);
+  })();
+
+  /* ---------- 6. Per chi lavoro: una parola che si scioglie come gomma nella successiva, ognuna col suo carattere e colore ---------- */
+  const forWord = $("#for-word");
+  if (forWord && window.CrickSlime && CrickSlime.words(forWord, [
+    ["ristorante", "800 $ 'Fraunces', serif", [232, 104, 66]],
+    ["studio medico", "700 $ 'Manrope', sans-serif", [60, 178, 188]],
+    ["negozio", "800 $ 'Bricolage Grotesque', sans-serif", [216, 150, 200]],
+    ["palestra", "400 $ 'Anton', sans-serif", [214, 192, 30]],
+    ["hotel", "400 $ 'Young Serif', serif", [206, 164, 92]],
+    ["bottega", "italic 400 $ 'Instrument Serif', serif", [112, 128, 232]],
+    ["pizzeria", "800 $ 'Fraunces', serif", [224, 74, 52]],
+    ["dentista", "700 $ 'Manrope', sans-serif", [74, 170, 214]],
+    ["boutique", "italic 400 $ 'Instrument Serif', serif", [222, 150, 156]],
+    ["officina", "400 $ 'Anton', sans-serif", [226, 128, 44]],
+    ["agriturismo", "400 $ 'Young Serif', serif", [112, 168, 88]],
+    ["studio legale", "italic 400 $ 'Instrument Serif', serif", [150, 120, 214]],
+    ["bar", "800 $ 'Fraunces', serif", [206, 128, 74]],
+    ["studio tecnico", "700 $ 'Manrope', sans-serif", [96, 134, 220]],
+    ["parrucchiere", "800 $ 'Bricolage Grotesque', sans-serif", [220, 110, 160]],
+    ["B&B", "400 $ 'Young Serif', serif", [196, 176, 96]],
+    ["centro estetico", "italic 400 $ 'Instrument Serif', serif", [232, 150, 176]],
+    ["studio foto", "400 $ 'Anton', sans-serif", [120, 196, 160]],
+  ], gsap.ticker)) forWord.parentElement.classList.add("live");
+
+  // lavoro vero: la schermata sta nella gelatina come gli esempi, col mouse si gonfia e al clic parte un'onda
+  const shot = $("a.shot");
+  if (shot && window.CrickSlime) {
+    CrickSlime.frame(shot, gsap.ticker, [112, 126, 232]);
+    if ($("#mia-foto")) CrickSlime.frame($("#mia-foto"), gsap.ticker, [217, 101, 59]);
+    CrickSlime.guard(gsap.ticker); // se il dispositivo fatica, gli effetti si alleggeriscono da soli
   }
 
   /* ---------- 7. Passi: la scheda sotto si rimpicciolisce quando arriva la successiva ---------- */
@@ -660,51 +1121,381 @@ if (mailBtn) {
     });
   });
 
-  /* ---------- 8. Frase finale: le lettere saltano su ---------- */
-  const finLine = $("#finale-line");
-  const finSplit = SplitText.create(finLine, { type: "lines,words,chars", mask: "lines", wordsClass: "word", charsClass: "char" });
-  finSplit.lines.forEach((l) => { l.style.whiteSpace = "nowrap"; });
-  lockLines(finSplit.lines);
-  // la maschera serve solo per l'entrata: dopo la tolgo, così i font più alti non vengono tagliati
-  const setMask = (on) => finSplit.masks.forEach((m) => { m.style.overflow = on ? "clip" : "visible"; });
-  gsap.from(finSplit.chars, {
-    yPercent: 120, duration: 1, ease: "expo.out", stagger: 0.022,
-    onComplete: () => setMask(false),
-    scrollTrigger: {
-      trigger: ".finale", start: "top 70%", toggleActions: "play none none reverse",
-      onLeaveBack: () => setMask(true),
-    },
-  });
+  // corpo di slime delle schede (vedi slime.js); se non parte restano quelle sfumate
+  const stack = $(".stack");
+  if (stack && window.CrickSlime) CrickSlime.cards(stack, { mouse: finePointer, ticker: gsap.ticker });
 
-  // titoli centrali ("Come lavoriamo insieme", "Domande frequenti"): le lettere salgono quando arrivano
-  // sullo schermo; cambiano font SOLO se ci passi sopra o le tocchi (da sole restano ferme)
-  document.querySelectorAll("#metodo h2, #domande h2").forEach((h) => {
-    h.classList.add("play-title");
-    const sp = SplitText.create(h, { type: "lines,words,chars", mask: "lines", wordsClass: "word", charsClass: "char" });
-    // le righe restano quelle di partenza: se una parola si allarga mentre cambia font, non va a capo
-    sp.lines.forEach((l) => { l.style.whiteSpace = "nowrap"; });
-    lockLines(sp.lines);
-    gsap.from(sp.chars, {
-      yPercent: 115, duration: 0.9, ease: "expo.out", stagger: 0.018,
-      scrollTrigger: { trigger: h, start: "top 85%", once: true },
-      onComplete: () => sp.masks.forEach((m) => { m.style.overflow = "visible"; }),
+  /* ---------- 8. Titoli: arrivano magri e un'onda li ingrassa, una volta sola.
+     Poi col mouse si ingrassano le lettere vicine al cursore (sul telefono resta solo l'onda) ---------- */
+  if (fx) (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+    document.querySelectorAll("#lavori h2, #per-chi h2, #metodo h2, #chi-sono h2, #domande h2, #finale-line").forEach((h) => {
+      h.classList.add("play-title");
+      const sp = SplitText.create(h, { type: "lines,words,chars", wordsClass: "word", charsClass: "char" });
+      sp.lines.forEach((l) => { l.style.whiteSpace = "nowrap"; }); // le righe restano quelle di partenza: allargandosi non va a capo niente
+      lockLines(sp.lines);
+      const play = fx.fat(h, sp.chars, gsap.ticker, { rest: finePointer ? 620 : 800, pointer: finePointer });
+      ScrollTrigger.create({ trigger: h, start: "top 82%", once: true, onEnter: play });
     });
-    sp.chars.forEach((ch) => ch.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") shuffle(ch, 450); }));
-    h.addEventListener("pointerdown", tapWord);
-    h.addEventListener("touchmove", (e) => dragChar(e, ".play-title .char"), { passive: true });
   });
 
-  // stesso gioco del titolo in alto: passando col cursore (o col dito) le lettere cambiano font e colore
-  finSplit.chars.forEach((ch) => ch.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") shuffle(ch, 450); }));
-  finLine.addEventListener("pointerdown", tapWord);
-  finLine.addEventListener("touchmove", (e) => dragChar(e, "#finale-line .char"), { passive: true });
+  /* ---------- 8b. Tasti avvolti dallo slime (solo PC col mouse): la freccia resta quella normale, ma sopra un
+     tasto o un link nasce una goccia che lo ingloba. Con SLIME_CURSOR = true torna anche il cursore di slime
+     completo (goccia al posto della freccia e lettere dei titoli che diventano di slime) ---------- */
+  const SLIME_CURSOR = false;
+  /* ---------- Come funziona il cursore completo ----------
+     Una gocciolina gelatinosa al posto della freccia. Sopra i titoli ingloba la lettera che tocca, tutta
+     intera: lo slime cresce dal suo interno e ne prende la forma (gli spazi restano vuoti), poi si ritira.
+     Ogni titolo diventa una "mappa di distanze" (quanto manca al bordo delle lettere) letta
+     dalla scheda grafica. Se WebGL non c'è: freccia normale e vecchio gioco dei font. */
+  if (finePointer && window.CrickSlime) (async () => {
+    const cv = document.createElement("canvas");
+    cv.className = "slime-cursor"; cv.setAttribute("aria-hidden", "true");
+    const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+    if (!gl) return;
+    const NP = 16; // quante lettere possono essere di slime insieme
+    const FRAG = `
+precision highp float;
+uniform vec2 res; uniform float dpr, t, fs, over, alpha;
+uniform vec3 head, tail;      // x, y, raggio: la goccia e un corpo solo che si allunga dalla testa alla coda
+uniform vec4 pill; uniform float round, link;   // tasto di slime attorno ai link: centro, mezza misura, angoli, quanto e formato
+uniform vec2 hot[${NP}];      // numero della lettera, quanto e slime (0-1)
+uniform vec4 box; uniform vec2 ts; uniform float range;
+uniform sampler2D map;
+float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
+float texel(vec2 i) { vec4 v = texture2D(map, (i + .5) / ts); return ((v.r * 65280. + v.g * 255.) / 65535. - .5) * 2. * range; }
+float owner(vec2 p) {         // a quale lettera appartiene questo punto
+  vec2 q = clamp((p - box.xy) / box.zw * ts, vec2(0.), ts - 1.);
+  return floor(texture2D(map, (floor(q) + .5) / ts).b * 255. + .5);
+}
+float letters(vec2 p) {       // distanza dal bordo delle lettere
+  vec2 q = clamp((p - box.xy) / box.zw * ts - .5, vec2(0.), ts - 1.001), i = floor(q), f = q - i;
+  return mix(mix(texel(i), texel(i + vec2(1., 0.)), f.x), mix(texel(i + vec2(0., 1.)), texel(i + vec2(1., 1.)), f.x), f.y);
+}
+float field(vec2 p, float w) {
+  vec2 a = p - head.xy, b = tail.xy - head.xy;
+  float h = clamp(dot(a, b) / max(dot(b, b), .01), 0., 1.);
+  float d = length(a - b * h) - mix(head.z, tail.z, h);
+  if (link > .004) { vec2 q = abs(p - pill.xy) - pill.zw + round; d = smin(d, length(max(q, 0.)) + min(max(q.x, q.y), 0.) - round, .1 + 14. * link); }
+  d += sin(p.x * .16 + t * 3.) * sin(p.y * .17 - t * 2.4) * head.z * .07 * (1. - .85 * link);   // tremolio da gelatina
+  if (over > .5) {
+    float l = letters(p) + .13 * fs - .138 * fs * clamp(w * 1.12, 0., 1.);   // segue la lettera: buchi e spazi restano vuoti
+    l += 40. * (1. - smoothstep(0., .12, w));   // lettere non toccate: intatte, nessuna ombra
+    l += sin(p.x * .045 + t * 2.) * sin(p.y * .05 - t * 1.6) * .004 * fs * w;
+    d = smin(d, l, .07 * fs);
+  }
+  return d;
+}
+vec3 tone(float i) { return i < .5 ? vec3(.91, .44, .24) : i < 1.5 ? vec3(.85, .59, .79) : i < 2.5 ? vec3(.44, .50, .91) : vec3(.84, .69, .41); }
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) / dpr;
+  float w = 0.;
+  if (over > .5) { float id = owner(p); for (int i = 0; i < ${NP}; i++) if (abs(hot[i].x - id) < .5) w = max(w, hot[i].y); }   // tutta la lettera insieme
+  float d = field(p, w);
+  float sh = .30 * (1. - smoothstep(-2., 12., d));   // ombra morbida: si stacca anche dal chiaro
+  if (d > 12.) { gl_FragColor = vec4(0.); return; }
+  float e = 1.5;
+  vec2 g = vec2(field(p + vec2(e, 0.), w) - d, field(p + vec2(0., e), w) - d) / e;
+  float m = 1. - smoothstep(-.6, .6, d);
+  float depth = mix(head.z * .95, .085 * fs, over * clamp(w * 2., 0., 1.));
+  float k = 1. - clamp(-d / depth, 0., 1.);
+  vec3 n = normalize(vec3(g.x * k, -g.y * k, sqrt(max(.03, 1. - k * k))));
+  vec3 L = normalize(vec3(-.45, .7, .55));
+  float l = max(dot(n, L), 0.), s = max(dot(reflect(vec3(0., 0., -1.), n), L), 0.);
+  // colori di Crick che scorrono dentro la materia
+  float u = (p.x * .004 + p.y * .0026 + sin(p.y * .018 + t) * .22 + sin(p.x * .013 - t * .7) * .18 + t * .06) * 2.;
+  float f = mod(u, 4.), i = floor(f), z = f - i; z = z * z * (3. - 2. * z);
+  vec3 c = mix(tone(i), tone(mod(i + 1., 4.)), z);
+  vec3 col = c * (.42 + .62 * l) + (c * .5 + .5) * (pow(1. - n.z, 2.) * .30 + pow(s, 8.) * .18) + clamp((s - .95) / .03, 0., 1.) * .8;
+  // sui link il centro diventa quasi trasparente: la parola resta leggibile, si vede il bordo di gelatina
+  vec2 q = p - head.xy;
+  m *= 1. - min(1., link * 1.8) * smoothstep(2., 9., -d) * (.86 - .14 * exp(-dot(q, q) / 900.));
+  gl_FragColor = vec4(min(col, 1.) * m, m + sh * (1. - m) * (1. - link * step(d, 0.))) * alpha;
+}`;
+    const pr = await CrickSlime.link(gl, FRAG);
+    if (!pr) return;
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const U = {};
+    ["res", "dpr", "t", "fs", "over", "alpha", "head", "tail", "pill", "round", "link", "hot", "box", "ts", "range", "map"].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
+    gl.uniform1i(U.map, 0); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    document.body.appendChild(cv);
+
+    let W = 0, H = 0, dpr = 1;
+    const resize = () => {
+      W = root.clientWidth; H = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(2.6e6 / (W * H)));
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      cv.style.width = W + "px"; cv.style.height = H + "px";
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.uniform2f(U.res, W * dpr, H * dpr); gl.uniform1f(U.dpr, dpr);
+    };
+    resize(); addEventListener("resize", resize);
+
+    /* --- mappa delle distanze di un titolo --- */
+    // distanza esatta lungo una riga (Felzenszwalb); lab, se c'è, porta con sé il numero della lettera più vicina
+    const line = (f, n, step, at, v, z, d, lab, lt) => {
+      let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+      for (let q = 1; q < n; q++) {
+        let s;
+        do { const r = v[k]; s = (f[at + q * step] + q * q - f[at + r * step] - r * r) / (2 * q - 2 * r); } while (s <= z[k] && --k > -1);
+        k++; v[k] = q; z[k] = s; z[k + 1] = 1e20;
+      }
+      k = 0;
+      for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) ** 2 + f[at + v[k] * step]; if (lab) lt[q] = lab[at + v[k] * step]; }
+      for (let q = 0; q < n; q++) { f[at + q * step] = d[q]; if (lab) lab[at + q * step] = lt[q]; }
+    };
+    const blur = (s, w, h, r) => {
+      for (let pass = 0; pass < 2; pass++) for (const horiz of [true, false]) {
+        const o = new Float32Array(s.length), len = horiz ? w : h, rows = horiz ? h : w, st = horiz ? 1 : w, rs = horiz ? w : 1;
+        for (let y = 0; y < rows; y++) {
+          const at = y * rs; let a = 0;
+          for (let j = -r; j <= r; j++) a += s[at + Math.min(len - 1, Math.max(0, j)) * st];
+          for (let x = 0; x < len; x++) { o[at + x * st] = a / (2 * r + 1); a += s[at + Math.min(len - 1, x + r + 1) * st] - s[at + Math.max(0, x - r) * st]; }
+        }
+        s = o;
+      }
+      return s;
+    };
+    const place = (el) => { let x = 0, y = 0; for (let e = el; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; };
+    const rest = () => new Promise((ok) => later(ok)); // il lavoro è diviso in pezzi: tra uno e l'altro la pagina respira
+    const build = async (o) => {
+      const chars =[...o.el.querySelectorAll(".char")].filter((c) => c.textContent.trim());
+      if (!chars.length || chars.some((c) => c._busy)) return false;
+      const [hx, hy] = place(o.el);
+      const g = chars.map((c) => {
+        const cs = getComputedStyle(c), [x, y] = place(c);
+        const wd = /"wdth"\s+([\d.]+)/.exec(cs.fontVariationSettings);
+        const size = parseFloat(cs.fontSize);
+        return { c, x: x - hx, y: y - hy, w: c.offsetWidth, h: c.offsetHeight, size, ls: parseFloat(cs.letterSpacing) || 0,
+          font: `${cs.fontStyle} ${wd && +wd[1] < 82 ? "condensed " : ""}${cs.fontWeight} ${size}px ${cs.fontFamily}`.replace("condensed " + cs.fontWeight, cs.fontWeight + " condensed") };
+      });
+      const fs = Math.max(...g.map((a) => a.size)), pad = fs * 0.35;
+      const x0 = Math.min(...g.map((a) => a.x)) - pad, y0 = Math.min(...g.map((a) => a.y)) - pad;
+      const bw = Math.max(...g.map((a) => a.x + a.w)) + pad - x0, bh = Math.max(...g.map((a) => a.y + a.h)) + pad - y0;
+      const k = Math.min(1, 100 / fs, Math.sqrt(1.7e5 / (bw * bh)));
+      const w = Math.ceil(bw * k), h = Math.ceil(bh * k);
+      const c2 = document.createElement("canvas"); c2.width = w; c2.height = h;
+      const x2 = c2.getContext("2d", { willReadFrequently: true });
+      x2.textBaseline = "alphabetic";
+      const lab = new Uint8Array(w * h); let before = new Uint8Array(w * h);
+      g.forEach((a, gi) => {
+        x2.font = a.font;
+        const tx = a.c.textContent, m = x2.measureText(tx);
+        const up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent;
+        const base = a.y + (a.h - up - down) / 2 + up, fit = (a.w - a.ls) / (m.width || 1); // stessa larghezza della lettera vera
+        x2.setTransform(k * fit, 0, 0, k, (a.x - x0) * k, (base - y0) * k);
+        x2.fillText(tx, 0, 0);
+        // i pixel comparsi adesso sono di questa lettera (guardo solo il suo riquadro)
+        const rx = Math.max(0, Math.floor((a.x - x0) * k - fs * k * 0.2)), ry = Math.max(0, Math.floor((a.y - y0) * k - fs * k * 0.2));
+        const rw = Math.min(w - rx, Math.ceil((a.w + fs * 0.4) * k)), rh = Math.min(h - ry, Math.ceil((a.h + fs * 0.4) * k));
+        const got = x2.getImageData(rx, ry, rw, rh).data;
+        for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
+          const i = (y + ry) * w + x + rx, v = got[(y * rw + x) * 4 + 3];
+          if (v > 127 && before[i] <= 127) lab[i] = gi + 1;
+          before[i] = v;
+        }
+      });
+      before = null;
+      const px = x2.getImageData(0, 0, w, h).data, n = w * h, big = Math.max(w, h) + 1;
+      const v = new Int32Array(big), z = new Float64Array(big + 1), d = new Float64Array(big);
+      const lt = new Uint8Array(big);
+      const edt = (inside, l) => {
+        const f = new Float64Array(n);
+        for (let i = 0; i < n; i++) f[i] = (px[i * 4 + 3] > 127) === inside ? 0 : 1e9;
+        for (let x = 0; x < w; x++) line(f, h, w, x, v, z, d, l, lt);
+        for (let y = 0; y < h; y++) line(f, w, 1, y * w, v, z, d, l, lt);
+        return f;
+      };
+      await rest(); const out = edt(true, lab);
+      await rest(); const ins = edt(false);
+      await rest();
+      let s = new Float32Array(n);
+      for (let i = 0; i < n; i++) s[i] = (Math.sqrt(out[i]) - Math.sqrt(ins[i])) / k;
+      const a = blur(s, w, h, 1);
+      const range = fs * 0.4, data = new Uint8Array(n * 4);
+      const put = (val, at) => { const q = Math.round(Math.min(1, Math.max(0, val / range / 2 + 0.5)) * 65535); data[at] = q >> 8; data[at + 1] = q & 255; };
+      for (let i = 0; i < n; i++) { put(a[i], i * 4); data[i * 4 + 2] = lab[i]; data[i * 4 + 3] = 255; }
+      if (!o.tex) o.tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, o.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([q, r]) => gl.texParameteri(gl.TEXTURE_2D, q, r));
+      Object.assign(o, { x0, y0, bw, bh, w, h, fs, range, g, heat: new Float32Array(g.length), hold: new Float32Array(g.length), key: o.el.offsetWidth + "/" + fs, probe: [g[0], g[g.length >> 1], g[g.length - 1]] });
+      return true;
+    };
+    const titles = [...document.querySelectorAll(SLIME_CURSOR ? "#hero-title, .play-title, #finale-line" : "#nessuno")].map((el) => ({ el, seen: false, key: "" }));
+    const ready = (o) => o.key && o.key === o.el.offsetWidth + "/" + o.fs;
+    // la mappa si prepara nei momenti liberi, quando il titolo entra nello schermo
+    const later = window.requestIdleCallback || ((f) => setTimeout(f, 60));
+    const prepare = (o) => later(async () => {
+      if (!o.seen || ready(o) || o.making) return;
+      o.making = true;
+      const ok = await build(o).catch(() => false);
+      o.making = false;
+      if (!ok || !ready(o)) setTimeout(() => prepare(o), 700);
+    });
+    const io = new IntersectionObserver((es) => es.forEach((e) => { const o = titles.find((a) => a.el === e.target); o.seen = e.isIntersecting; if (o.seen) prepare(o); }));
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => titles.forEach((o) => io.observe(o.el)));
+    addEventListener("resize", () => titles.forEach((o) => { o.key = ""; if (o.seen) prepare(o); }));
+
+    /* --- movimento --- */
+    // head = testa della goccia (attaccata al mouse, appena ammorbidita), tail = coda che la insegue
+    const mouse = { x: -100, y: -100, on: false }, head = { x: 0, y: 0 }, tail = { x: 0, y: 0 };
+    const hot = new Float32Array(NP * 2);
+    let active = null, warm = false, lastL = null, show = 0, rad = 11, soft = 0, squash = 0, blank = true;
+    // tasto di slime: el = link sotto il mouse, box = forma da prendere, link = quanto è formato (molla)
+    let el = null, big = false, link = 0, linkV = 0, fresh = true, shape = null;
+    const box = { x: 0, y: 0, w: 0, h: 0, r: 0 };
+    const pickLink = (a) => {
+      if (a === el) return;
+      el = a; big = false; shape = null;
+      if (!a) return;
+      const r = a.getBoundingClientRect(), cs = getComputedStyle(a);
+      big = r.width > 460 || r.height > 96 || !r.width; // riquadri grandi: resta la goccia, il tasto coprirebbe tutto
+      const solid = parseFloat(cs.borderTopWidth) > 0 || !/^(transparent|rgba\(.*, 0\))$/.test(cs.backgroundColor);
+      // un tasto vero viene bordato seguendo i suoi angoli, una parola semplice prende la forma di un tasto
+      const corner = parseFloat(cs.borderTopLeftRadius) || 0;
+      shape = solid ? { px: 5, py: 5, r: corner + 5 } : { px: 15, py: 9, r: 99 };
+    };
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      if (!mouse.on && show < 0.02) { head.x = tail.x = e.clientX; head.y = tail.y = e.clientY; }
+      mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true;
+      const over = e.target.closest ? e.target.closest("a, button, summary, label") : null;
+      pickLink(over && over.classList.contains("goo-btn") ? null : over); // i "Contattami" sono già di slime
+      root.classList.add("slime");
+    }, { passive: true });
+    addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { squash = 1; if (link > 0.5) linkV -= 7; } }, { passive: true }); // al clic la gelatina si stringe e torna
+    root.addEventListener("mouseleave", () => { mouse.on = false; });
+    const stop = () => { slime.on = false; root.classList.remove("slime"); cv.remove(); gsap.ticker.remove(frame); };
+    cv.addEventListener("webglcontextlost", stop);
+
+    // il titolo è fermo al suo posto? (durante le entrate le lettere sono altrove: lo slime aspetta)
+    const settled = (o, r) => o.probe.every((a) => { const c = a.c.getBoundingClientRect(); return Math.abs(c.left - r.left - a.x) < 3 && Math.abs(c.top - r.top - a.y) < 3; });
+    // lettera sotto un punto del titolo (-1 = nessuna)
+    const letterAt = (o, x, y) => {
+      let best = -1, near = 1e9;
+      o.g.forEach((a, i) => {
+        if (x < a.x - 2 || x > a.x + a.w + 2 || y < a.y || y > a.y + a.h) return;
+        const q = Math.abs(x - a.x - a.w / 2); if (q < near) { near = q; best = i; }
+      });
+      return best;
+    };
+
+    function frame(t, dt) {
+      const ease = (k) => 1 - Math.exp(-dt * k);
+      if (!SLIME_CURSOR && show < 0.02) { head.x = tail.x = mouse.x; head.y = tail.y = mouse.y; } // la goccia nasce sotto la freccia
+      show += ((mouse.on && (SLIME_CURSOR || (el && !big) || link > 0.05) ? 1 : 0) - show) * ease(0.012);
+      if (show < 0.01 && !warm) {
+        if (!blank) { blank = true; gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+        return;
+      }
+      blank = false;
+      // quale titolo c'è sotto la goccia?
+      let under = null, rect = null;
+      for (const o of titles) {
+        if (!o.seen || !ready(o)) continue;
+        const r = o.el.getBoundingClientRect(), m = o.fs * 0.35, x = mouse.x - r.left - o.x0, y = mouse.y - r.top - o.y0;
+        if (o === active) rect = r;
+        if (mouse.on && x > m * 0.4 && y > m * 0.4 && x < o.bw - m * 0.4 && y < o.bh - m * 0.4 && settled(o, r)) { under = o; if (!active || !warm) { active = o; rect = r; } }
+      }
+      if (active && (!rect || (under && under !== active))) { active = under; lastL = null; rect = under ? under.el.getBoundingClientRect() : null; if (active) { active.heat.fill(0); active.hold.fill(0); } }
+      let inside = false;
+      warm = false;
+      if (active) {
+        const over = under === active, lx = mouse.x - rect.left, ly = mouse.y - rect.top;
+        active.hold.forEach((v, i) => { active.hold[i] = Math.max(0, v - dt); });
+        if (over) {
+          // controllo tutto il tratto percorso, così un passaggio veloce non salta nessuna lettera
+          const from = lastL || [lx, ly], n = Math.min(8, 1 + Math.ceil(Math.hypot(lx - from[0], ly - from[1]) / (active.fs * 0.2)));
+          for (let j = 1; j <= n; j++) {
+            const i = letterAt(active, from[0] + (lx - from[0]) * j / n, from[1] + (ly - from[1]) * j / n);
+            if (i >= 0) active.hold[i] = 220; // resta di slime ancora un attimo dopo il passaggio
+          }
+          inside = letterAt(active, lx, ly) >= 0;
+        }
+        lastL = over ? [lx, ly] : null;
+        active.heat.forEach((v, i) => {
+          const q = v + ((active.hold[i] > 0 ? 1.04 : -0.06) - v) * ease(active.hold[i] > 0 ? 0.013 : 0.0048);
+          active.heat[i] = gsap.utils.clamp(0, 1, q);
+          if (active.heat[i] > 0) warm = true;
+        });
+      }
+      // goccia: piccola in giro, più grande sulle lettere e sui link
+      // link sotto il mouse: se la pagina scorre o il link sparisce, lo lascio
+      let lr = null;
+      if (el) {
+        lr = el.isConnected ? el.getBoundingClientRect() : null;
+        if (!lr || mouse.x < lr.left - 6 || mouse.x > lr.right + 6 || mouse.y < lr.top - 6 || mouse.y > lr.bottom + 6) { pickLink(null); lr = null; }
+      }
+      const wrap = !!lr && !big && !inside && mouse.on;
+      if (wrap) {
+        const w = lr.width / 2 + shape.px, h = lr.height / 2 + shape.py, k = fresh ? 1 : ease(0.016); // da un link all'altro scivola
+        const to = { x: lr.left + lr.width / 2, y: lr.top + lr.height / 2, w, h, r: Math.min(shape.r, w, h) };
+        for (const q in box) box[q] += (to[q] - box[q]) * k;
+        fresh = false;
+      }
+      const s = Math.min(0.033, dt / 1000);
+      linkV += (((wrap ? 1 : 0) - link) * 190 - linkV * 24) * s; link += linkV * s;
+      if (!wrap && link < 0.004) { link = linkV = 0; fresh = true; }
+      soft += ((lr && big && !inside ? 1 : 0) - soft) * ease(0.014);
+      squash *= Math.exp(-dt * 0.007);
+      const goal = inside ? gsap.utils.clamp(11, 15, active.fs * 0.08) : 11 + 8 * soft;
+      rad += (goal - rad) * ease(0.01);
+      const r0 = Math.max(0.5, rad * show * (1 - 0.28 * squash));
+      // un corpo solo: la testa sta col mouse, la coda la insegue e il corpo si allunga assottigliandosi
+      const kh = ease(0.055), kt = ease(0.017), far = r0 * 4.2;
+      head.x += (mouse.x - head.x) * kh; head.y += (mouse.y - head.y) * kh;
+      tail.x += (head.x - tail.x) * kt; tail.y += (head.y - tail.y) * kt;
+      let tx = tail.x - head.x, ty = tail.y - head.y;
+      const len = Math.hypot(tx, ty), lim = far * (1 - Math.exp(-len / far)); // si allunga sempre meno, senza scatti
+      if (len > 0.01) { tx *= lim / len; ty *= lim / len; }
+      const st = lim / far, r1 = r0 * (1 - 0.16 * st), r2 = r0 * (1 - 0.55 * st);
+      const px = head.x + tx, py = head.y + ty, g = Math.max(0, Math.min(1.06, link));
+      let x1 = Math.min(head.x, px) - r1, x2 = Math.max(head.x, px) + r1, y1 = Math.min(head.y, py) - r1, y2 = Math.max(head.y, py) + r1;
+      // il tasto cresce dalla goccia fino ad avvolgere la parola
+      const mixTo = (a, b) => a + (b - a) * g;
+      const bx = mixTo(head.x, box.x), by = mixTo(head.y, box.y), bw = mixTo(r1 * 0.9, box.w), bh = mixTo(r1 * 0.9, box.h);
+      if (g > 0) { x1 = Math.min(x1, bx - bw - 6); x2 = Math.max(x2, bx + bw + 6); y1 = Math.min(y1, by - bh - 6); y2 = Math.max(y2, by + bh + 6); }
+      gl.uniform4f(U.pill, bx, by, bw, bh); gl.uniform1f(U.round, Math.min(bw, bh, mixTo(r1 * 0.9, box.r))); gl.uniform1f(U.link, Math.min(1, g));
+      const text = !!active && warm;
+      hot.fill(0);
+      if (text) {
+        // le lettere più "calde" (al massimo NP) con il loro riquadro, un po' più largo per i font che escono
+        const R = active.fs * 0.2;
+        [...active.heat.keys()].filter((i) => active.heat[i] > 0).sort((a, b) => active.heat[b] - active.heat[a]).slice(0, NP).forEach((i, j) => {
+          const a = active.g[i], v = active.heat[i], x = a.x + rect.left, y = a.y + rect.top;
+          hot[j * 2] = i + 1; hot[j * 2 + 1] = v * v * (3 - 2 * v);
+          x1 = Math.min(x1, x - R); x2 = Math.max(x2, x + a.w + R); y1 = Math.min(y1, y - R); y2 = Math.max(y2, y + a.h + R);
+        });
+        gl.bindTexture(gl.TEXTURE_2D, active.tex);
+        gl.uniform4f(U.box, active.x0 + rect.left, active.y0 + rect.top, active.bw, active.bh);
+        gl.uniform2f(U.ts, active.w, active.h); gl.uniform1f(U.range, active.range); gl.uniform1f(U.fs, active.fs);
+        gl.uniform2fv(U.hot, hot);
+      } else if (!under) active = null;
+      gl.uniform1f(U.over, text ? 1 : 0); gl.uniform1f(U.t, t % 1000);
+      gl.uniform1f(U.alpha, (1 - 0.45 * soft) * show); // sui riquadri grandi la goccia è trasparente: la scritta sotto si legge
+      gl.uniform3f(U.head, head.x, head.y, r1); gl.uniform3f(U.tail, px, py, r2);
+      // disegno solo il rettangolo che serve, non tutto lo schermo
+      gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      const M = 18, sx = Math.max(0, Math.floor((x1 - M) * dpr)), sy = Math.max(0, Math.floor((H - y2 - M) * dpr));
+      const sw = Math.min(cv.width, Math.ceil((x2 + M) * dpr)) - sx, sh = Math.min(cv.height, Math.ceil((H - y1 + M) * dpr)) - sy;
+      if (sw <= 0 || sh <= 0) return;
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(sx, sy, sw, sh);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    slime.on = true;
+    gsap.ticker.add(frame);
+  })();
 
   // gli adesivi dei contatti volano su e si attaccano uno dopo l'altro
   const cTl = gsap.timeline({
     scrollTrigger: { trigger: ".contact", start: "top 85%", toggleActions: "play none none reverse" },
   });
+  // opacity 0.01 e non 0: a zero il browser non li prepara e li disegna tutti insieme all'entrata (uno scatto di 90 ms)
   cTl.from(".contact-btn", {
-    y: 140, rotation: (i) => (i % 2 ? 14 : -14), scale: 0.8, opacity: 0,
+    y: 140, rotation: (i) => (i % 2 ? 14 : -14), scale: 0.8, opacity: 0.01,
     duration: 1, ease: "elastic.out(1, 0.6)", stagger: 0.12,
   })
     .from(".c-hint", { scale: 0, duration: 0.4, ease: "back.out(3)", stagger: 0.1 }, 0.55);

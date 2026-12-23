@@ -87,7 +87,7 @@ html.motion.motion-ready .loader:not(.done) { display: none; }
   transition: background-color .2s ease, color .2s ease, transform 160ms var(--ease-out);
 }
 .btn:hover { background: var(--ink); }
-.btn:active, .nav-cta:active, .slot:active, .day:not(:disabled):active, .cal-nav:not(:disabled):active { transform: scale(.97); }
+.btn:active, .nav-cta:active, .slot:active, .cal-nav:not(:disabled):active { transform: scale(.97); }
 .btn:disabled { opacity: .6; cursor: progress; }
 .btn-paper { background: var(--paper); color: var(--ink); }
 .btn-paper:hover { background: #E8916B; color: var(--ink); }
@@ -140,11 +140,11 @@ html.motion:not(.motion-ready):not(.motion-go) .hero-foot { visibility: hidden; 
 
 /* ---------- ESEMPI: mirino fisso, striscia di foto (reference: ORYZO, Tikka) ----------
    Base (telefono, o animazioni ridotte): schede una sotto l'altra. */
-.works { background: var(--ink); color: var(--paper); padding: 84px 0 48px; }
+.works { background: var(--bg); color: var(--paper); padding: 84px 0 48px; }
 .works-pin { display: grid; gap: 18px; padding: 0 var(--gutter); }
 .vf-side { order: -1; }
 .vf-side h2 { font-size: clamp(30px, 7vw, 48px); }
-.vf-name, .vf-frame, .vf-flash, .vf-meta, .vf-now { display: none; }
+.vf-frame, .vf-flash, .vf-meta, .vf-now { display: none; }
 .works-note { margin: 0; font-size: 13px; opacity: .7; order: -1; }
 .vf-track { display: grid; gap: 18px; }
 .vf-card { margin: 0; border-radius: 20px; overflow: hidden; background: var(--pb); color: var(--pi); }
@@ -164,20 +164,6 @@ html.motion:not(.motion-ready):not(.motion-go) .hero-foot { visibility: hidden; 
   }
   html.motion .works-pin { display: block; position: relative; height: 100svh; overflow: hidden; padding: 0; }
 
-  /* nome gigante con l'eco (Tikka) dietro la striscia */
-  html.motion .vf-name { display: grid; place-items: center; position: absolute; inset: 0; margin: 0; z-index: 0; pointer-events: none; padding-bottom: 8vh; }
-  html.motion #vf-name {
-    position: relative; display: block; white-space: nowrap;
-    font-family: var(--pf); font-weight: var(--pw); color: var(--pa);
-    font-size: clamp(90px, 14vw, 260px); line-height: 1; letter-spacing: 0;
-  }
-  html.motion #vf-name::before, html.motion #vf-name::after {
-    content: attr(data-text); position: absolute; left: 0; top: 0;
-    color: transparent; -webkit-text-stroke: 1.5px var(--pa);
-  }
-  html.motion #vf-name::before { transform: translateY(.2em); opacity: .55; }
-  html.motion #vf-name::after { transform: translateY(.4em); opacity: .25; }
-
   /* striscia di foto */
   /* centrata con top calcolato (non con translate: GSAP lo perde quando la finestra cambia misura) */
   html.motion .vf-track { position: absolute; left: 0; top: calc(50% - var(--ch) / 2); height: var(--ch); z-index: 1; display: flex; align-items: center; gap: 3vw; will-change: transform; }
@@ -186,20 +172,11 @@ html.motion:not(.motion-ready):not(.motion-go) .hero-foot { visibility: hidden; 
   html.motion .vf-card figcaption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
 
   /* mirino fisso da editor (ORYZO) */
-  html.motion .vf-frame {
-    display: block; position: absolute; left: 50%; top: 50%; z-index: 3;
-    width: calc(var(--cw) + 34px); height: calc(var(--ch) + 34px); translate: -50% -50%;
-    border: 1.5px dashed currentColor; pointer-events: none;
-  }
-  html.motion .vf-frame .h { position: absolute; width: 10px; height: 10px; background: var(--pb); border: 1.5px solid currentColor; transition: background-color .6s ease; }
-  html.motion .vf-frame .tl { left: -6px; top: -6px; } html.motion .vf-frame .tr { right: -6px; top: -6px; }
-  html.motion .vf-frame .bl { left: -6px; bottom: -6px; } html.motion .vf-frame .br { right: -6px; bottom: -6px; }
-  html.motion .vf-tag {
-    position: absolute; left: -1.5px; bottom: calc(100% + 10px);
-    font-size: 13px; font-weight: 700; line-height: 1; white-space: nowrap;
-    background: var(--pi); color: var(--pb); padding: 6px 10px; border-radius: 3px;
-    transition: background-color .6s ease, color .6s ease;
-  }
+  
+  
+   
+   
+  
   html.motion .vf-flash {
     display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
     background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.7), rgba(255,255,255,0) 55%);
@@ -228,12 +205,6 @@ html.motion:not(.motion-ready):not(.motion-go) .hero-foot { visibility: hidden; 
 }
 
 /* ---------- NASTRO ---------- */
-.marquee { overflow: hidden; padding-block: clamp(32px, 4vw, 56px); background: var(--paper); }
-.mq-band { width: 112%; margin-left: -6%; background: var(--ink); color: var(--paper); rotate: -2.5deg; padding-block: clamp(14px, 1.6vw, 22px); }
-.mq-track { display: flex; width: max-content; will-change: transform; }
-.mq-set { margin: 0; display: flex; align-items: center; flex: none; gap: clamp(22px, 2.6vw, 44px); padding-right: clamp(22px, 2.6vw, 44px); font-size: clamp(52px, 8.4vw, 136px); line-height: 1; font-weight: 800; letter-spacing: -0.012em; font-variation-settings: "opsz" 96, "wdth" 75; white-space: nowrap; }
-.mq-out { color: transparent; -webkit-text-stroke: 2px var(--paper); }
-.mq-star { flex: none; width: clamp(26px, 3vw, 46px); height: auto; fill: none; stroke: var(--orange); stroke-width: 3.2; stroke-linecap: round; }
 
 /* ---------- blocchi comuni ---------- */
 .block { max-width: var(--max); margin: 0 auto; padding: clamp(64px, 8vw, 112px) var(--gutter) 0; }
@@ -332,7 +303,6 @@ h2 { margin: 0; font-size: clamp(36px, 5.2vw, 72px); line-height: 1; font-weight
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-property: color, background-color, border-color, opacity !important; }
-  .mq-band { rotate: 0deg; }
   .card { position: relative; top: 0; }
 }
 /* ================================================================
@@ -355,9 +325,8 @@ body { font-size: 18px; }
   html.motion .vf-feats li { font-size: 15px; padding: 7px 14px; }
   html.motion .vf-count { font-size: clamp(46px, 4.4vw, 70px); }
   html.motion .vf-list { font-size: 17px; gap: 6px; }
-  html.motion .vf-tag { font-size: 15px; padding: 7px 11px; }
+  
   html.motion .works-note { font-size: 14px; bottom: 18px; }
-  html.motion #vf-name { font-size: clamp(100px, 15vw, 290px); }
 }
 
 /* blocchi: niente sotto i 15-16px */
@@ -372,7 +341,6 @@ body { font-size: 18px; }
 .pn { font-size: 15px; width: 32px; height: 32px; }
 .cal-head h4 { font-size: 20px; }
 .cal-week span { font-size: 14px; }
-.day { font-size: 17px; }
 .cal-note, .empty { font-size: 15px; }
 .mini-h, .field label { font-size: 16px; }
 .slot, .mode span { font-size: 16px; }
@@ -383,61 +351,17 @@ body { font-size: 18px; }
 .foot { font-size: 16px; }
 
 /* mirino: compare solo quando la foto è centrata (classe "on" dallo script) */
-@media all {
-  html.motion .vf-frame { opacity: 0; scale: 1.06; transition: opacity .25s ease, scale .4s var(--ease-out); }
-  html.motion .vf-frame.on { opacity: 1; scale: 1; }
-}
 
 /* ---------- mirino elegante: angoli a L, etichetta con puntino, misure ---------- */
-@media all {
-  html.motion .vf-frame {
-    width: calc(var(--cw) + 40px); height: calc(var(--ch) + 40px);
-    border: 1px solid color-mix(in srgb, var(--pa) 30%, transparent);
-    border-radius: 10px;
-    color: var(--pa);
-  }
-  html.motion .vf-frame .c {
-    position: absolute; width: 42px; height: 42px;
-    border: 3px solid var(--pa);
-    transition: translate .5s var(--ease-out), border-color .6s ease;
-  }
-  html.motion .vf-frame .c.tl { left: -2px; top: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 12px; translate: -16px -16px; }
-  html.motion .vf-frame .c.tr { right: -2px; top: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 12px; translate: 16px -16px; }
-  html.motion .vf-frame .c.bl { left: -2px; bottom: -2px; border-right: 0; border-top: 0; border-bottom-left-radius: 12px; translate: -16px 16px; }
-  html.motion .vf-frame .c.br { right: -2px; bottom: -2px; border-left: 0; border-top: 0; border-bottom-right-radius: 12px; translate: 16px 16px; }
-  html.motion .vf-frame.on .c { translate: 0 0; }
-
-  html.motion .vf-tag {
-    left: 50%; translate: -50% 0; bottom: calc(100% + 16px);
-    display: inline-flex; align-items: center; gap: 9px;
-    background: var(--pa); color: var(--pb);
-    padding: 8px 15px 8px 12px; border-radius: 999px;
-    font-size: 15px; font-weight: 700; letter-spacing: .01em;
-    box-shadow: 0 10px 24px -12px rgba(0,0,0,.5);
-  }
-  html.motion .vf-tag::before {
-    content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
-    animation: rec 1.4s ease-in-out infinite;
-  }
-  @keyframes rec { 50% { opacity: .2; } }
-
-  html.motion .vf-size {
-    position: absolute; right: 2px; top: calc(100% + 14px);
-    font-size: 14px; font-weight: 700; color: var(--pa);
-    font-variant-numeric: tabular-nums; letter-spacing: .02em;
-  }
-}
 
 /* ---------- mirino + striscia anche su telefono (schermo verticale) ---------- */
 @media (max-width: 860px) {
   html.motion .works { --cw: min(68vw, 320px); --ch: min(46svh, 400px); }
   html.motion .vf-track { top: calc(48% - var(--ch) / 2); gap: 7vw; }
-  html.motion .vf-frame { top: 48%; width: calc(var(--cw) + 26px); height: calc(var(--ch) + 26px); }
-  html.motion .vf-frame .c { width: 26px; height: 26px; border-width: 2.5px; }
-  html.motion .vf-tag { bottom: auto; top: calc(100% + 12px); font-size: 14px; padding: 6px 12px 6px 10px; }
-  html.motion .vf-size, html.motion .vf-list { display: none; }
-  html.motion .vf-name { padding-bottom: 10vh; }
-  html.motion #vf-name { font-size: 24vw; }
+  
+  
+  
+  html.motion .vf-list { display: none; }
   html.motion .vf-side { left: var(--gutter); right: var(--gutter); width: auto; top: 74px; bottom: 20px; }
   html.motion .vf-side h2 { font-size: 22px; max-width: calc(100% - 84px); }
   html.motion .vf-now { gap: 10px; }
@@ -453,26 +377,9 @@ body { font-size: 18px; }
   html.motion .works-pin { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   html.motion .works-pin.dragging { cursor: grabbing; }
   html.motion .vf-card img { pointer-events: none; }
-  html.motion .vf-swipe {
-    display: inline-flex; position: absolute; right: 0; top: calc(100% + 14px);
-    align-items: center; gap: 6px; font-size: 14px; font-weight: 650; color: var(--cream);
-    opacity: .85; transition: opacity .4s ease;
-  }
-  html.motion .vf-swipe b { display: inline-block; animation: vf-nudge 1.4s var(--ease-out) infinite; }
-  html.motion .vf-swipe.gone { opacity: 0; }
 }
-.vf-swipe { display: none; }
-@keyframes vf-nudge { 0%, 100% { transform: translateX(0); } 45% { transform: translateX(6px); } }
-/* onda che parte dal punto toccato/cliccato nella parte alta */
-.tap-wave {
-  position: absolute; z-index: 0; pointer-events: none;
-  width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, .75);
-  background: radial-gradient(circle, rgba(255, 61, 139, .35), rgba(255, 61, 139, 0) 65%);
-  animation: tap-wave .9s var(--ease-out) forwards;
-}
-@keyframes tap-wave { from { transform: scale(.1); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .tap-wave { display: none; } }
+/* niente lampo colorato del browser quando si tocca un link o un tasto */
+html { -webkit-tap-highlight-color: transparent; }
 .hero-inner { position: relative; z-index: 1; }
 
 /* slide: scurimento leggero (solo opacità) e bianco e nero a scatti morbidi */
@@ -747,7 +654,7 @@ html:not(.motion) .contact-btn:active { scale: .96; }
 /* ================================================================
    ULTIMA PAGINA "NOTTE": fondo nero, adesivi lime e rosa
    ================================================================ */
-.finale, .foot { background: var(--ink); }
+.finale, .foot { background: var(--bg); }
 .foot { color: #9A9DA8; border-top: 1px solid rgba(255, 255, 255, .08); }
 .finale-sub { background: rgba(255, 255, 255, .08); }
 
@@ -832,8 +739,8 @@ html:not(.motion) .contact-btn:active { scale: .96; }
 /* ================================================================
    PRIMA PAGINA come l'ultima: fondo nero, luci calde e fredde, grana
    ================================================================ */
-.hero { background: var(--ink); }
-.hero-lead, .hero-scroll { color: rgba(244, 238, 226, .74); }
+.hero { background: var(--bg); }
+.hero-lead, .hero-scroll { color: rgba(var(--fg), .74); }
 .hero::after {
   content: ""; position: absolute; inset: -50%; z-index: 0; pointer-events: none;
   opacity: .22; mix-blend-mode: overlay;
@@ -902,18 +809,14 @@ html:not(.motion) .contact-btn:active { scale: .96; }
    STILE UNICO: tutto il sito scuro ed elegante come inizio e fine
    (fondo nero, testo crema, luci calde/fredde, corsivo Instrument Serif)
    ================================================================ */
-:root { --cream: #F4EEE2; --cream-muted: #A9ABB3; --muted: var(--cream-muted); --line: rgba(244, 238, 226, .14); }
-body { background: var(--ink); color: var(--cream); }
+:root { --bg: #121318; --halo: 18, 19, 24; --fg: 244, 238, 226; --hot: #FFF6EA; --soft: #CFCDC8; --cream: #F4EEE2; --cream-muted: #A9ABB3; --muted: var(--cream-muted); --line: rgba(var(--fg), .14); }
+body { background: var(--bg); color: var(--cream); }
 h2 { color: var(--cream); }
 .block-head p, .method-head p, .faq-side p { color: var(--cream-muted); }
 ::selection { background: #D9653B; color: var(--ink); }
 :focus-visible { outline-color: var(--cream); }
 
 /* scritta che scorre: nastro crema su fondo nero */
-.marquee { background: var(--ink); }
-.mq-band { background: var(--cream); color: var(--ink); }
-.mq-out { -webkit-text-stroke-color: var(--ink); }
-.mq-star { stroke: #D9653B; }
 
 /* passi: schede con la luce sfumata e un velo di grana */
 .card { background: var(--cb); box-shadow: 0 -24px 60px -30px rgba(0, 0, 0, .8); overflow: hidden; isolation: isolate; }
@@ -928,10 +831,10 @@ h2 { color: var(--cream); }
 }
 
 /* domande frequenti su fondo scuro */
-.faq { border-top-color: rgba(244, 238, 226, .5); }
+.faq { border-top-color: rgba(var(--fg), .5); }
 .faq summary:hover { color: #E8916B; }
 .faq summary::after { border-color: var(--line); }
-.faq details[open] summary::after { background: var(--cream); color: var(--ink); border-color: var(--cream); }
+.faq details[open] summary::after { background: var(--cream); color: var(--bg); border-color: var(--cream); }
 .faq details p { color: var(--cream-muted); }
 /* negli esempi il titolo prende il colore di ogni sito (alcuni hanno il fondo chiaro) */
 .works h2 { color: inherit; }
@@ -951,7 +854,7 @@ h2 { color: var(--cream); }
 @property --pn { syntax: "<color>"; inherits: true; initial-value: #EE6A4F; }
 @media all {
   html.motion .works {
-    background: var(--ink); color: var(--cream);
+    background: var(--bg); color: var(--cream);
     transition: --pg .8s ease, --pn .6s ease;
   }
   html.motion .vf-glow {
@@ -965,58 +868,33 @@ h2 { color: var(--cream); }
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 180px 180px;
   }
 
-  /* nome: niente eco, colore dell'attività, un po' più discreto */
-  html.motion #vf-name { color: var(--pn); opacity: .92; }
-  html.motion #vf-name::before, html.motion #vf-name::after { content: none; }
 
   /* mirino: solo quattro angoli sottili color crema */
-  html.motion .vf-frame { border: 0; color: var(--cream); }
-  html.motion .vf-frame .c { border-color: rgba(244, 238, 226, .9); border-width: 1.5px; width: 34px; height: 34px; }
-  html.motion .vf-frame .c.tl { border-top-left-radius: 10px; }
-  html.motion .vf-frame .c.tr { border-top-right-radius: 10px; }
-  html.motion .vf-frame .c.bl { border-bottom-left-radius: 10px; }
-  html.motion .vf-frame .c.br { border-bottom-right-radius: 10px; }
-  html.motion .vf-size { display: none; }
+  
+  
+  
+  
+  
+  
+  
   /* etichetta: solo il tipo di attività, in corsivo, senza puntino */
-  html.motion .vf-tag {
-    background: none; box-shadow: none; padding: 0; color: var(--cream);
-    font-family: "Instrument Serif", serif; font-style: italic; font-weight: 400; font-size: clamp(22px, 1.8vw, 28px); letter-spacing: 0;
-  }
-  html.motion .vf-tag::before { content: none; }
+  
+  
 
   /* testi ai lati e contatore in crema, elenco con la linea sottile */
-  html.motion .vf-feats li { border-color: rgba(244, 238, 226, .3); }
+  html.motion .vf-feats li { border-color: rgba(var(--fg), .3); }
   html.motion .works-note { color: var(--cream-muted); opacity: 1; }
-}
-@media (max-width: 860px) {
-  html.motion .vf-frame .c { width: 24px; height: 24px; }
-  html.motion .vf-tag { font-size: 22px; }
 }
 
 /* mirino più curato: angoli a L più morbidi, nel colore della luce dietro,
    con un leggero bagliore. Anche l'etichetta (Pizzeria…) prende quel colore. */
 @media all {
-  html.motion .vf-frame .c {
-    width: 44px; height: 44px; border-width: 2.5px;
-    border-color: var(--pn);
-    filter: drop-shadow(0 0 7px color-mix(in srgb, var(--pg) 75%, transparent));
-  }
-  html.motion .vf-frame .c.tl { border-top-left-radius: 18px; }
-  html.motion .vf-frame .c.tr { border-top-right-radius: 18px; }
-  html.motion .vf-frame .c.bl { border-bottom-left-radius: 18px; }
-  html.motion .vf-frame .c.br { border-bottom-right-radius: 18px; }
-  html.motion .vf-tag {
-    color: var(--pn);
-    text-shadow: 0 0 18px color-mix(in srgb, var(--pg) 65%, transparent);
-  }
-  html.motion .vf-swipe b { color: var(--pn); }
-}
-@media (max-width: 860px) {
-  html.motion .vf-frame .c { width: 30px; height: 30px; border-width: 2px; }
-  html.motion .vf-frame .c.tl { border-top-left-radius: 14px; }
-  html.motion .vf-frame .c.tr { border-top-right-radius: 14px; }
-  html.motion .vf-frame .c.bl { border-bottom-left-radius: 14px; }
-  html.motion .vf-frame .c.br { border-bottom-right-radius: 14px; }
+  
+  
+  
+  
+  
+  
 }
 
 /* ================================================================
@@ -1034,7 +912,7 @@ h2 { color: var(--cream); }
 
 /* menu: niente più fusione "difference" (tingeva il logo); colori veri + velo scuro quando si scorre */
 .nav { mix-blend-mode: normal; color: var(--cream); transition: translate .45s var(--ease-out), background-color .3s ease, backdrop-filter .3s ease; }
-.nav.nav-solid { background: rgba(18, 19, 24, .62); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.nav.nav-solid { background: rgba(var(--halo), .62); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 
 /* ================================================================
    MENU: le voci si accendono
@@ -1052,12 +930,12 @@ h2 { color: var(--cream); }
   transition: transform .45s var(--ease-out);
 }
 .nav nav a:not(.nav-cta):hover, .nav nav a:not(.nav-cta).lit, .nav nav a:not(.nav-cta):focus-visible {
-  color: #FFF6EA; text-shadow: 0 0 14px rgba(246, 194, 158, .75), 0 0 2px rgba(255, 246, 234, .6);
+  color: var(--hot); text-shadow: 0 0 14px rgba(246, 194, 158, .75), 0 0 2px rgba(255, 246, 234, .6);
 }
 .nav nav a:not(.nav-cta):hover::after, .nav nav a:not(.nav-cta).lit::after, .nav nav a:not(.nav-cta):focus-visible::after { transform: scaleX(1); }
 
 .nav nav a.nav-cta {
-  overflow: hidden; isolation: isolate; border-color: rgba(244, 238, 226, .7);
+  overflow: hidden; isolation: isolate; border-color: rgba(var(--fg), .7);
   transition: color .3s ease, border-color .3s ease, box-shadow .4s ease, scale .15s var(--ease-out);
 }
 .nav nav a.nav-cta::before {
@@ -1100,7 +978,7 @@ h2 { color: var(--cream); }
 .method-pill {
   margin: 4px 0 0; display: inline-flex; align-items: center; gap: 10px;
   padding: 9px 18px 9px 14px; border-radius: 999px;
-  background: rgba(244, 238, 226, .08); border: 1px solid rgba(244, 238, 226, .14);
+  background: rgba(var(--fg), .08); border: 1px solid rgba(var(--fg), .14);
   color: var(--cream); font-size: clamp(15px, 1.2vw, 17px); font-weight: 650;
 }
 /* titoli giocabili: la mano che indica che si può interagire */
@@ -1117,7 +995,7 @@ h2 { color: var(--cream); }
    3) ombre enormi e riflessi con fusione sugli adesivi.
    Qui le sostituisco con versioni quasi identiche a vedersi ma leggere.
    ================================================================ */
-.nav.nav-solid { background: rgba(18, 19, 24, .88); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.nav.nav-solid { background: rgba(var(--halo), .88); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* grana: semplice velo semitrasparente, senza fusione */
 .hero::after, .c-bg .grain, .card::after, html.motion .vf-glow::after, .ld-grain {
@@ -1152,7 +1030,7 @@ html.motion .card { will-change: transform; }
 
 /* menu: torna la sfocatura (piaceva a Cristian, soprattutto sopra le foto degli esempi).
    È solo la striscia del menu, quindi il costo resta basso; raggio un po' più piccolo di prima. */
-.nav.nav-solid { background: rgba(18, 19, 24, .5); -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3); }
+.nav.nav-solid { background: rgba(var(--halo), .5); -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3); }
 
 /* controllo finale: titolo grande ma con testo e pulsanti dentro la prima schermata */
 .hero-title { font-size: clamp(72px, min(13.4vw, 19.5vh), 250px); }
@@ -1163,9 +1041,10 @@ html.motion .card { will-change: transform; }
 @media (max-width: 860px) { .hero-title { font-size: clamp(64px, 23.5vw, 170px); } .finale-sub { text-align: left; } }
 
 /* ================================================================
-   CARICAMENTO "Crick che cambia font": la parola Crick ha le lettere
-   che saltano tra i font e i colori del sito (lo stesso gioco del
-   titolo), poi si fermano nel corsivo del logo e lo schermo sale via.
+   CARICAMENTO: la parola Crick e' di plasma, disegnata nella stessa tela
+   delle gocce (slime.js, opt.word). Trema, esplode e le gocce volano ai
+   loro posti: quindi questa schermata e' trasparente e nasconde solo i
+   testi. Senza scheda grafica resta la parola semplice qui sotto.
    ================================================================ */
 html.motion .loader { -webkit-mask-image: none; mask-image: none; background: var(--ink); will-change: transform; }
 .ld-word {
@@ -1178,6 +1057,7 @@ html.motion .loader { -webkit-mask-image: none; mask-image: none; background: va
 
 /* caricamento: lettere un po' più vicine + grana più presente e un leggero alone al centro (stesso nero) */
 .ld-word span { min-width: 0; margin-inline: -0.012em; }
+.ld-word { font-family: "Instrument Serif", serif; font-style: italic; font-weight: 400; font-variation-settings: normal; opacity: 0; }
 .ld-word { letter-spacing: -0.02em; }
 html.motion .loader { background: radial-gradient(ellipse 70% 60% at 50% 50%, #1C1D25 0%, #121318 75%); }
 .ld-grain { opacity: .16; background-size: 140px 140px; }
@@ -1323,3 +1203,354 @@ html.motion .loader { background: radial-gradient(ellipse 75% 70% at 50% 50%, #1
   .contact { grid-template-columns: 1fr; gap: 34px; }
   .contact-btn.c-mail .c-ico { left: -10px; top: -28px; }
 }
+
+/* ================================================================
+   PRIMA PAGINA con lo slime: le gocce hanno un bordo netto, quindi
+   "tutti" torna color crema pieno (con la fusione spariva sul nero)
+   e il testo piccolo ha un'ombra scura per leggersi anche sopra le gocce.
+   ================================================================ */
+.ht-mid { color: var(--cream); mix-blend-mode: normal; }
+.hero-lead, .hero-scroll { color: rgba(var(--fg), .9); text-shadow: 0 0 14px rgba(var(--halo), .75), 0 1px 3px rgba(var(--halo), .6); }
+
+/* ================================================================
+   TASTI AVVOLTI DALLO SLIME (solo PC): la tela sta sopra a tutto e non
+   blocca i clic. La freccia resta quella normale.
+   ================================================================ */
+.slime-cursor { position: fixed; left: 0; top: 0; z-index: 110; pointer-events: none; }
+
+/* ================================================================
+   TUTTA LA PAGINA HA UN FONDO SOLO: la tela delle gocce resta ferma
+   sullo schermo mentre i contenuti scorrono, quindi non c'e' stacco.
+   Le classi has-slime e jelly le mette lo script solo quando la scheda
+   grafica e' pronta: altrimenti restano fondo scuro, luce e foto di prima.
+   ================================================================ */
+.flow { position: relative; isolation: isolate; }
+.flow-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.flow-view { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: var(--bg); }
+.flow-view .liquid { z-index: 0; }
+.has-slime .hero, html.motion .has-slime .works,
+.has-slime .finale, .has-slime .foot { background: transparent; }
+.has-slime .hero::after, html.motion .has-slime .vf-glow { display: none; }
+/* testi sopra le gocce: ombra scura per leggerli sempre */
+.has-slime .method-lead, .has-slime .faq-side p, .has-slime .faq summary, .has-slime .faq details p, .has-slime .foot {
+  text-shadow: 0 0 14px rgba(var(--halo), .8), 0 1px 3px rgba(var(--halo), .65);
+}
+.has-slime .faq-side p, .has-slime .faq details p { color: var(--soft); }
+.has-slime .foot { color: var(--soft); }
+.has-slime .method-pill, .has-slime .finale-sub { background: rgba(var(--halo), .62); }
+
+/* schede "Come lavoriamo insieme": il corpo di slime e' disegnato su .card-goo (34px piu' larga per lato) */
+.card-goo { display: none; }
+.goo .card { background: transparent; box-shadow: none; overflow: visible; }
+.goo .card::after { content: none; }
+.goo .card-goo {
+  display: block; position: absolute; left: -34px; top: -34px; z-index: -1; pointer-events: none;
+  width: calc(100% + 68px); height: calc(100% + 68px); max-width: none;
+}
+/* grana unica per tutta la pagina */
+.has-slime .flow-view::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; opacity: .07;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 180px 180px;
+}
+
+/* foto gelatinose */
+.vf-jelly { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+html.motion .jelly .vf-card { box-shadow: none; }
+html.motion .jelly .vf-card img { opacity: 0; transition: none; filter: none; }
+html.motion .jelly .vf-card::after { content: none; }
+/* i testi passano sopra le gocce: ombra scura per leggerli sempre */
+html.motion .has-slime .vf-side, html.motion .has-slime .vf-meta, html.motion .has-slime .works-note { text-shadow: 0 0 14px rgba(var(--halo), .8), 0 1px 3px rgba(var(--halo), .7); }
+
+/* ================================================================
+   ESEMPI: etichetta dell'attivita' al centro (Pizzeria, Boutique...).
+   Con lo slime esce dal bordo della foto come una goccia: il corpo lo
+   disegna script.js (punto 5b), qui c'e' solo il testo.
+   Senza slime e' una scritta che compare in dissolvenza.
+   ================================================================ */
+html.motion .vf-frame {
+  display: block; position: absolute; left: 50%; top: 50%; z-index: 3; translate: -50% -50%;
+  width: var(--cw); height: var(--ch); pointer-events: none;
+}
+html.motion .vf-tag {
+  position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0;
+  display: flex; align-items: center; height: 44px; padding: 0 24px 3px; white-space: nowrap;
+  font-family: "Instrument Serif", serif; font-style: italic; font-weight: 400; font-size: 25px; line-height: 1; color: var(--pn);
+  opacity: 0; transition: opacity .25s ease;
+}
+html.motion .vf-frame.on .vf-tag { opacity: 1; }
+html.motion .jelly .vf-tag { transition: none; will-change: transform, opacity; }
+@media (max-width: 860px) {
+  html.motion .vf-frame { top: 48%; }
+  html.motion .vf-tag { bottom: auto; top: calc(100% + 8px); height: 38px; padding: 0 20px 2px; font-size: 21px; }
+}
+
+/* cursore di slime sui link del menu: il tasto lo fa lo slime, quindi niente linea ne' riempimento */
+html.slime .nav nav a:not(.nav-cta)::after, html.slime .nav nav a.nav-cta::before { content: none; }
+html.slime .nav nav a.nav-cta:hover { color: var(--hot); box-shadow: none; }
+
+/* ================================================================
+   ESEMPI: le cornici mostrano le schermate dei siti (sito-*.webp).
+   Il nome dell'attivita' sta nella colonna a sinistra, nel suo font.
+   ================================================================ */
+.vf-card img { aspect-ratio: 800 / 1110; object-position: 50% 0; }
+/* le cornici hanno le stesse proporzioni delle schermate, così non si taglia niente */
+html.motion .works { --cw: max(200px, min(27vw, 390px, 72vh - 260px)); --ch: calc(var(--cw) * 1.3875); }
+@media (max-width: 860px) { html.motion .works { --cw: min(68vw, 300px, 34svh); } }
+html.motion .vf-biz { margin: 0; font-family: var(--pf); font-weight: var(--pw); color: var(--pn); font-size: clamp(30px, 2.7vw, 44px); line-height: 1; }
+@media (min-width: 861px) {
+  html.motion .vf-side { pointer-events: none; }
+  html.motion .vf-side h2 { white-space: nowrap; font-size: clamp(22px, 2.35vw, 40px); }
+  html.motion .vf-title { font-size: clamp(17px, 1.4vw, 23px); }
+  /* testi su una riga: stanno sotto le foto accanto, mai sopra */
+  html.motion .vf-now { gap: 10px; width: max-content; }
+  html.motion .vf-feats { flex-wrap: nowrap; }
+  html.motion .vf-feats li { white-space: nowrap; }
+  html.motion .vf-side { bottom: 48px; }
+  html.motion .vf-meta { bottom: 48px; }
+  html.motion .vf-list { font-size: 16px; line-height: 1.35; gap: 2px; }
+}
+@media (max-width: 860px) { html.motion .vf-biz { font-size: 25px; } }
+@media (max-width: 860px) and (max-height: 760px) { html.motion .vf-biz { display: none; } }
+
+/* ================================================================
+   CHI SONO: foto nella cornice di slime a sinistra, titolo e due
+   righe a destra. Su telefono la foto sta in cima.
+   ================================================================ */
+.about {
+  max-width: var(--max); margin: 0 auto; padding: clamp(88px, 11vw, 168px) var(--gutter) clamp(24px, 4vw, 56px);
+  display: grid; grid-template-columns: minmax(0, clamp(300px, 31vw, 460px)) minmax(0, 40em); justify-content: center; gap: 28px clamp(48px, 7vw, 120px); align-items: center;
+}
+.about h2 { margin: 0 0 24px; font-size: clamp(52px, 6.6vw, 108px); line-height: .92; }
+.about-text { max-width: 34em; color: var(--cream); font-size: clamp(18px, 1.5vw, 23px); line-height: 1.5; }
+.about-text p { margin: 0; }
+.about-text p + p { margin-top: 1em; }
+.has-slime .about-text { text-shadow: 0 0 14px rgba(var(--halo), .8), 0 1px 3px rgba(var(--halo), .65); }
+.about-photo { width: 100%; }
+@media (max-width: 860px) {
+  .about { grid-template-columns: 1fr; text-align: center; justify-items: center; }
+  .about-photo { width: min(70vw, 300px); }
+}
+
+/* zone da toccare: alte almeno 44px */
+@media (max-width: 860px), (pointer: coarse) {
+  .brand, .foot-links a { min-height: 44px; display: inline-flex; align-items: center; }
+  .btn-line { display: inline-flex; align-items: flex-end; min-height: 44px; }
+}
+.nav nav a.nav-cta { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* ================================================================
+   LAVORI VERI: la schermata apre direttamente il sito del cliente
+   ================================================================ */
+.shot { position: relative; display: block; border-radius: clamp(12px, 1.4vw, 22px); }
+.shot img { display: block; width: 100%; height: auto; border-radius: inherit; }
+/* cornice di gelatina (slime.js, frame): la schermata vera diventa trasparente e la ridisegna la scheda grafica */
+.shot-goo { position: absolute; max-width: none; pointer-events: none; }
+.shot.goo img { opacity: 0; }
+.shot-tag { position: absolute; visibility: hidden; }
+html.motion .shot-tag {
+  z-index: 1; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; display: grid; justify-items: center; align-items: center; height: 44px;
+  white-space: nowrap; pointer-events: none; color: #C5CCFF;
+  font-family: "Instrument Serif", serif; font-style: italic; font-size: 25px; line-height: 1;
+}
+.shot.goo .shot-tag { visibility: visible; }
+.shot-tag span { grid-area: 1 / 1; padding: 0 24px 3px; transition: opacity .22s ease, transform .35s var(--ease-out); }
+.shot-tag span + span, .shot.over .shot-tag span:first-child { opacity: 0; transform: translateY(-10px); }
+.shot-tag span + span { transform: translateY(10px); }
+.shot.over .shot-tag span + span { opacity: 1; transform: none; }
+@media (max-width: 860px) {
+  html.motion .shot { margin-bottom: 44px; }
+  html.motion .shot-tag { bottom: auto; top: calc(100% + 8px); height: 38px; font-size: 21px; }
+}
+.real h2 { margin: 0; color: var(--cream); font-variation-settings: "opsz" 96, "wdth" 75; font-weight: 800; letter-spacing: -.02em; line-height: .95; text-wrap: balance; }
+.real p { margin: 0; color: var(--cream); text-shadow: 0 0 14px rgba(var(--halo), .8), 0 1px 3px rgba(var(--halo), .65); }
+
+.real {
+  max-width: var(--max); margin: 0 auto; padding: clamp(72px, 9vw, 140px) var(--gutter);
+  display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 28px clamp(28px, 4.5vw, 72px); align-items: center;
+}
+.real h2 { font-size: clamp(40px, 4.6vw, 72px); }
+.real p { margin: 20px 0 28px; font-size: clamp(18px, 1.4vw, 21px); line-height: 1.5; max-width: 32em; }
+
+@media (max-width: 860px) { .real { grid-template-columns: minmax(0, 1fr); } }
+
+/* titoli con le lettere che si ingrassano (effetti.js, fat) */
+.play-title, .finale-line, .hero-title { position: relative; }
+
+/* "tutti" si scioglie da un font all'altro (effetti.js, melt): la tela sta sopra la riga e non sposta niente */
+.ht-melt { position: absolute; left: 50%; top: 50%; width: 2.7em; height: 1.75em; translate: -50% -50%; pointer-events: none; }
+.ht-melt canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* se la scheda grafica manca: "tutti" cambia font: un livello per carattere, sulla stessa riga di base (effetti.js, cycle) */
+.ht-mid { position: relative; }
+.ht-font {
+  position: absolute; left: 50%; translate: -50% 0; opacity: 0; line-height: 1; white-space: nowrap; font-style: normal; letter-spacing: -.02em;
+  font-variation-settings: normal; pointer-events: none;
+}
+
+/* ================================================================
+   TASTO DELLA MUSICA: una goccia in alto a destra, sempre li' anche
+   quando il menu si nasconde. Spenta: note musicali. Accesa: quattro
+   barrette che seguono il ritmo, e sotto il cursore del volume.
+   ================================================================ */
+.sound { position: fixed; z-index: 51; top: 16px; right: var(--gutter); }
+.music, .tema {
+  position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 3px; color: #F4EEE2;
+  background: radial-gradient(12px 7px at 31% 22%, rgba(255, 255, 255, .8), transparent 75%), radial-gradient(circle at 34% 26%, #4a4d63, #23252f 62%, #1a1c24) #23252f;
+  box-shadow: inset 0 0 0 1px rgba(var(--fg), .2), inset 0 -5px 9px rgba(0, 0, 0, .35), 0 6px 16px -8px rgba(0, 0, 0, .8);
+  transition: scale .2s var(--ease-out);
+}
+.music::before { content: ""; position: absolute; inset: 0; border-radius: 50%; opacity: 0; transition: opacity .4s ease;
+  background: radial-gradient(12px 7px at 31% 22%, rgba(255, 255, 255, .9), transparent 75%), radial-gradient(circle at 30% 24%, #F6C29E, #D9653B 42%, #5B68C9);
+  box-shadow: inset 0 -5px 9px rgba(20, 20, 60, .3); }
+.music.on::before { opacity: 1; }
+.music svg, .tema svg { position: absolute; width: 28px; height: 28px; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); transition: opacity .25s ease, scale .35s var(--ease-out), rotate .5s var(--ease-out); }
+@media (hover: hover) { .music:hover svg, .tema:hover svg { rotate: -10deg; scale: 1.1; } }
+.music i { opacity: 0; transition: opacity .25s ease; }
+.music.on svg { opacity: 0; scale: .5; } .music.on i { opacity: 1; }
+.vol {
+  position: absolute; top: 52px; left: 0; width: 44px; height: 132px; border-radius: 22px; opacity: 0; visibility: hidden; translate: 0 -8px;
+  background: radial-gradient(12px 7px at 31% 5%, rgba(255, 255, 255, .5), transparent 75%), rgba(29, 31, 40, .94);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg), .2), 0 10px 24px -10px rgba(0, 0, 0, .8);
+  transition: opacity .22s ease, translate .3s var(--ease-out), visibility 0s .3s;
+}
+.vol::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 12px; } /* ponte: il mouse passa dal tasto al volume senza che si chiuda */
+.sound.on .vol:has(input:active), .sound.on .music:focus-visible ~ .vol, .sound.on .vol:has(:focus-visible) { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
+@media (hover: hover) { .sound.on:hover .vol { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; } }
+.vol input {
+  position: absolute; left: 50%; top: 50%; width: 108px; height: 44px; margin: 0; transform: translate(-50%, -50%) rotate(-90deg);
+  appearance: none; -webkit-appearance: none; background: none; cursor: pointer; touch-action: none;
+}
+.vol input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #6C7BD9, #E8774A) 0 / var(--v, 50%) 100% no-repeat, rgba(var(--fg), .2); }
+.vol input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #6C7BD9, #E8774A) 0 / var(--v, 50%) 100% no-repeat, rgba(var(--fg), .2); }
+.vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border: 0; border-radius: 50%; background: radial-gradient(circle at 66% 30%, #fff 0 9%, transparent 18%), radial-gradient(circle at 66% 30%, #F6C29E, #E8774A 60%, #B9532F); }
+.vol input::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: radial-gradient(circle at 66% 30%, #fff 0 9%, transparent 18%), radial-gradient(circle at 66% 30%, #F6C29E, #E8774A 60%, #B9532F); }
+.vol input:focus-visible { outline: 2px solid var(--cream); outline-offset: -8px; border-radius: 22px; }
+.music i { position: relative; width: 3.5px; height: 18px; border-radius: 2px; background: currentColor; transform: scaleY(.18); }
+.music.wait i { animation: music-wait .8s ease-in-out infinite alternate; }
+.music.wait i:nth-child(2) { animation-delay: .12s; } .music.wait i:nth-child(3) { animation-delay: .24s; } .music.wait i:nth-child(4) { animation-delay: .36s; }
+@keyframes music-wait { to { transform: scaleY(.6); } }
+@media (hover: hover) { .music:hover, .tema:hover { scale: 1.07; } }
+.music:active, .tema:active { scale: .95; }
+.music:focus-visible, .tema:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .music.wait i { animation: none; } .music.on i { transform: scaleY(.7); } }
+.nav { padding-right: calc(var(--gutter) + 118px); }
+/* telefono: si nasconde e torna insieme al menu, cosi' non copre i testi mentre si legge */
+@media (max-width: 860px) { .sound, .tema { transition: translate .45s var(--ease-out), scale .2s var(--ease-out); } .nav.nav-hide ~ .sound, .nav.nav-hide ~ .tema { translate: 0 -84px; } }
+
+/* ================================================================
+   PER CHI LAVORO: "Faccio siti per" e una parola grande che si
+   scioglie nella successiva, ognuna col suo carattere e colore.
+   Senza scheda grafica o con meno animazioni resta l'elenco scritto.
+   ================================================================ */
+.for { padding: clamp(56px, 7vw, 112px) var(--gutter) 0; text-align: center; color: var(--cream); }
+.for h2 { margin: 0; font-size: clamp(44px, 6.4vw, 96px); font-weight: 800; line-height: .95; letter-spacing: -.02em; font-variation-settings: "opsz" 96, "wdth" 75; }
+.for p { margin: 16px auto 0; max-width: 46em; font-size: clamp(17px, 1.5vw, 21px); line-height: 1.5; }
+/* la domanda introduce il metodo: niente vuoto tra le due parti */
+html.motion .for + .method { padding-top: clamp(4px, 1vw, 16px); }
+.for-word { position: relative; max-width: 1200px; margin: clamp(-22px, -1.2vw, -4px) auto 0; display: none; height: clamp(104px, 17vw, 270px); }
+html.motion .for-word { display: block; }
+.for-word canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s ease; }
+.for-word.on canvas { opacity: 1; }
+.for.live .for-all { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* nota degli esempi: piccola, sotto il titolo */
+.works-note { font-size: 13px; }
+html.motion .works-note { left: var(--gutter); translate: none; bottom: auto; font-size: 13px; }
+@media (min-width: 861px) { html.motion .works-note { top: calc(92px + clamp(22px, 2.35vw, 40px) * 1.05 + 8px); } }
+@media (max-width: 860px) { html.motion .works-note { top: 104px; font-size: 12px; } }
+/* telefoni stretti: il titolo degli esempi resta su una riga, cosi' la nota sotto non ci finisce sopra */
+@media (max-width: 389px) { html.motion .works .vf-side h2 { font-size: 5.1vw; white-space: nowrap; } }
+
+/* ================================================================
+   INVITO A SFOGLIARE (telefono): una goccia preme sulla foto, si
+   allunga verso sinistra e si tira dietro la striscia. In alto cinque
+   gocce: quella accesa si riempie mentre il sito si muove.
+   ================================================================ */
+.vf-drag, .vf-dots { display: none; }
+@media (max-width: 860px) {
+  html.motion .vf-drag {
+    position: absolute; z-index: 4; left: 50%; top: 46%; margin-left: -84px; width: 168px; height: 52px; border-radius: 26px;
+    display: grid; place-items: center; padding-right: 6px; pointer-events: none; opacity: 0; will-change: transform, clip-path, opacity;
+    font-size: 18px; font-weight: 700; color: var(--cream);
+    background:
+      radial-gradient(26px 9px at 24px 11px, rgba(255, 255, 255, .85), transparent 70%),
+      radial-gradient(80% 70% at 50% 58%, rgba(18, 19, 24, .82), rgba(18, 19, 24, .5) 70%, transparent),
+      var(--pg);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pn) 70%, transparent), inset 0 -7px 12px rgba(0, 0, 0, .32), inset 0 5px 10px rgba(255, 255, 255, .28);
+  }
+  html.motion .vf-dots { display: flex; justify-content: flex-end; gap: 5px; margin: 10px 0 0; padding: 0; }
+  .vf-dots i { position: relative; width: 7px; height: 7px; border-radius: 4px; background: rgba(var(--fg), .34); overflow: hidden; transition: width .35s var(--ease-out); }
+  .vf-dots i.on { width: 30px; }
+  .vf-dots i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--pn); transform: translateX(-101%); }
+  .vf-dots i.on::after { transform: translateX(calc(-101% + var(--go, 0) * 101%)); }
+}
+
+/* ================================================================
+   LOGHETTI DEL FINALE: goccioline che saltano via quando se ne
+   scoppia uno, e la manina quando il mouse ci passa sopra.
+   ================================================================ */
+.logo-drop {
+  position: fixed; z-index: 112; border-radius: 50%; pointer-events: none; will-change: transform;
+  background: radial-gradient(circle at 32% 28%, #fff 0 9%, transparent 16%), radial-gradient(circle at 34% 30%, #F6C29E, #E8774A 55%, #A9482A);
+}
+.logo-drop.blue { background: radial-gradient(circle at 32% 28%, #fff 0 9%, transparent 16%), radial-gradient(circle at 34% 30%, #AEB8F5, #6C7BD9 55%, #414FA6); }
+.logo-drop.cream { background: radial-gradient(circle at 34% 30%, #fff, #F4EEE2 55%, #CFC3AC); }
+html.on-logo, html.on-logo .flow { cursor: pointer; }
+
+/* ================================================================
+   TASTI "CONTATTAMI" DI SLIME (slime.js, button): in alto solo il
+   bordo, nella prima pagina pieno e con due goccioline intorno.
+   ================================================================ */
+.btn-goo { position: absolute; z-index: -1; pointer-events: none; max-width: none; }
+.goo-btn, .nav nav a.goo-btn { position: relative; isolation: isolate; overflow: visible; }
+.nav nav a.goo-btn, .nav nav a.goo-btn:hover, .nav nav a.goo-btn:focus-visible, .nav nav a.goo-btn.lit { border-color: transparent; color: var(--hot); box-shadow: none; text-shadow: 0 1px 6px rgba(var(--halo), .55); }
+.nav nav a.goo-btn::before { content: none; }
+.goo-full, .goo-full:hover { background: none; color: #121318; }
+
+/* caricamento di plasma: la pagina sotto resta nascosta finche' "Crick" non esplode, poi compare in dissolvenza */
+html.motion .loader.plasma { background: none; cursor: pointer; }
+.loader.plasma > * { display: none; }
+html.intro-on :is(.nav, .sound, .tema, .foot, main > :not(.flow-bg)) { opacity: 0; pointer-events: none; }
+html.intro-out :is(.nav, .sound, .tema, .foot, main > :not(.flow-bg)) { transition: opacity .7s ease; }
+/* .vol su schermi al tocco non serve: ci sono i tasti del volume del telefono */
+@media (hover: none) { .vol { display: none; } }
+/* finche' non si sa se il plasma parte: fondo liscio, uguale a quello delle gocce, cosi' il passaggio non si vede */
+html.motion .loader { background: var(--bg); }
+.ld-glow, .ld-grain { display: none; }
+
+/* ================================================================
+   TEMA: il sito parte sempre di notte. Il tasto accanto alla musica
+   passa al giorno (html.day): stessi colori, carta chiara e fredda.
+   ================================================================ */
+.tema { position: fixed; z-index: 51; top: 16px; right: calc(var(--gutter) + 52px); }
+.tema g { transform-box: view-box; transform-origin: 50% 50%; transition: opacity .3s ease, transform .5s var(--ease-out); }
+.tema .luna, html.day .tema .sole { opacity: 0; transform: rotate(-70deg) scale(.5); }
+html.day .tema .luna { opacity: 1; transform: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { z-index: 1; }
+
+html.day {
+  color-scheme: light;
+  --bg: #ECEDF5; --halo: 236, 237, 245; --fg: 23, 24, 31; --hot: #17181F; --soft: #3C3F4D; --cream: #17181F; --cream-muted: #4B4E5D;
+}
+html.day :is(.hero, .works, .finale, .foot) { color: var(--cream); }
+html.day :is(.music, .tema) {
+  color: #17181F;
+  background: radial-gradient(12px 7px at 31% 22%, #fff, transparent 75%), radial-gradient(circle at 34% 26%, #fff, #E2E4F1 60%, #C3C8E2) #E2E4F1;
+  box-shadow: inset 0 0 0 1px rgba(23, 24, 31, .12), inset 0 -5px 9px rgba(70, 80, 150, .18), 0 8px 18px -10px rgba(40, 48, 100, .6);
+}
+html.day .vol {
+  background: radial-gradient(12px 7px at 31% 5%, #fff, transparent 75%), rgba(226, 228, 241, .96);
+  box-shadow: inset 0 0 0 1px rgba(23, 24, 31, .12), 0 10px 24px -12px rgba(40, 48, 100, .6);
+}
+html.day .btn-paper:not(.goo-full) { background: #17181F; color: #F6F6FB; }
+html.day .finale-sub { color: var(--cream); }
+html.day .ml-you { color: #B4431B; }
+html.day .ml-me { color: #4352BE; }
+html.day .vf-biz { color: color-mix(in srgb, var(--pg) 58%, #17181F); }
+html.day .contact-btn { box-shadow: 0 24px 40px -26px rgba(40, 48, 100, .7); }
+
+@media (max-width: 860px) { .nav { gap: 8px; padding-right: calc(var(--gutter) + 108px); } }
+@media (max-width: 370px) { .nav .brand-name { display: none; } }
+html.day .faq summary:is(:hover, :focus-visible) { color: #B4431B; }
