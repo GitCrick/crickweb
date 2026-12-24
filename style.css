@@ -1407,13 +1407,35 @@ html.motion .shot-tag {
 .music.wait i { animation: music-wait .8s ease-in-out infinite alternate; }
 .music.wait i:nth-child(2) { animation-delay: .12s; } .music.wait i:nth-child(3) { animation-delay: .24s; } .music.wait i:nth-child(4) { animation-delay: .36s; }
 @keyframes music-wait { to { transform: scaleY(.6); } }
+/* ogni tanto un colpo di luce: il tasto si accende, cresce di pochissimo e torna com'era. Prima il sole, poi la nota.
+   Si ferma col mouse sopra; dopo il primo clic quel tasto smette (.met, effetti.js) */
+@media (prefers-reduced-motion: no-preference) {
+  .music:not(.met), .tema:not(.met) { --lume: 246, 168, 96; animation: tap-me 3s linear infinite; }
+  .music:not(.met) { --lume: 226, 150, 214; }
+  .music:not(.met)::after, .tema:not(.met)::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, rgba(var(--lume), .5), rgba(var(--lume), .16) 70%);
+    box-shadow: 0 0 10px 1px rgba(var(--lume), .75), 0 0 26px 5px rgba(var(--lume), .5); animation: tap-glow 3s linear infinite;
+  }
+  html.day .tema:not(.met) { --lume: 240, 158, 74; } html.day .music:not(.met) { --lume: 232, 119, 74; }
+  .music:not(.met), .music:not(.met)::after { animation-delay: .5s; }
+  .music:hover, .tema:hover, .music:hover::after, .tema:hover::after { animation-play-state: paused; }
+}
+@keyframes tap-me {
+  0%, 34%, 100% { transform: scale(1); animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  10% { transform: scale(1.07); animation-timing-function: cubic-bezier(.4, 0, .3, 1); }
+}
+@keyframes tap-glow {
+  0%, 38%, 100% { opacity: 0; animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  10% { opacity: 1; animation-timing-function: cubic-bezier(.4, 0, .3, 1); }
+}
 @media (hover: hover) { .music:hover, .tema:hover { scale: 1.07; } }
 .music:active, .tema:active { scale: .95; }
 .music:focus-visible, .tema:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .music.wait i { animation: none; } .music.on i { transform: scaleY(.7); } }
 .nav { padding-right: calc(var(--gutter) + 118px); }
-/* telefono: si nasconde e torna insieme al menu, cosi' non copre i testi mentre si legge */
-@media (max-width: 860px) { .sound, .tema { transition: translate .45s var(--ease-out), scale .2s var(--ease-out); } .nav.nav-hide ~ .sound, .nav.nav-hide ~ .tema { translate: 0 -84px; } }
+/* sole e musica: si nascondono e tornano insieme al menu, cosi' non coprono i testi mentre si legge */
+@media all { .sound, .tema { transition: translate .45s var(--ease-out), scale .2s var(--ease-out); } .nav.nav-hide ~ .sound, .nav.nav-hide ~ .tema { translate: 0 -84px; } }
 
 /* ================================================================
    PER CHI LAVORO: "Faccio siti per" e una parola grande che si
@@ -1442,7 +1464,7 @@ html.motion .works-note { left: var(--gutter); translate: none; bottom: auto; fo
 /* ================================================================
    INVITO A SFOGLIARE (telefono): una goccia preme sulla foto, si
    allunga verso sinistra e si tira dietro la striscia. In alto cinque
-   gocce: quella accesa si riempie mentre il sito si muove.
+   gocce: quella accesa e' l'attivita' che si sta guardando.
    ================================================================ */
 .vf-drag, .vf-dots { display: none; }
 @media (max-width: 860px) {
@@ -1459,8 +1481,7 @@ html.motion .works-note { left: var(--gutter); translate: none; bottom: auto; fo
   html.motion .vf-dots { display: flex; justify-content: flex-end; gap: 5px; margin: 10px 0 0; padding: 0; }
   .vf-dots i { position: relative; width: 7px; height: 7px; border-radius: 4px; background: rgba(var(--fg), .34); overflow: hidden; transition: width .35s var(--ease-out); }
   .vf-dots i.on { width: 30px; }
-  .vf-dots i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--pn); transform: translateX(-101%); }
-  .vf-dots i.on::after { transform: translateX(calc(-101% + var(--go, 0) * 101%)); }
+  .vf-dots i.on { background: var(--pn); }
 }
 
 /* ================================================================
@@ -1474,6 +1495,8 @@ html.motion .works-note { left: var(--gutter); translate: none; bottom: auto; fo
 .logo-drop.blue { background: radial-gradient(circle at 32% 28%, #fff 0 9%, transparent 16%), radial-gradient(circle at 34% 30%, #AEB8F5, #6C7BD9 55%, #414FA6); }
 .logo-drop.cream { background: radial-gradient(circle at 34% 30%, #fff, #F4EEE2 55%, #CFC3AC); }
 html.on-logo, html.on-logo .flow { cursor: pointer; }
+/* prima pagina: la bolla che segue il mouse si puo' cliccare (diventa un cuore, poi scoppia) */
+html.on-ball .hero, html.on-ball .hero * { cursor: pointer; }
 
 /* ================================================================
    TASTI "CONTATTAMI" DI SLIME (slime.js, button): in alto solo il
@@ -1532,6 +1555,63 @@ html.day .contact-btn { box-shadow: 0 24px 40px -26px rgba(40, 48, 100, .7); }
 @media (max-width: 370px) { .nav .brand-name { display: none; } }
 html.day .faq summary:is(:hover, :focus-visible) { color: #B4431B; }
 
-/* link alle pagine per Google nel piè di pagina: su telefono vanno a capo ordinati */
-.foot-links { flex-wrap: wrap; justify-content: flex-end; }
-@media (max-width: 760px) { .foot-links { justify-content: flex-start; gap: 0 24px; } }
+/* etichette degli esempi: fondo leggero, così si leggono anche quando la sagoma ci passa dietro */
+html.motion .has-slime .vf-feats li { background: rgba(var(--halo), .66); }
+
+/* ================================================================
+   ESEMPI: a che punto e' il video. Solo una barra che va insieme al
+   filmato vero. Computer: sotto la foto. Telefono: sopra la foto
+   (sotto c'e' gia' l'etichetta), cosi' non copre il video.
+   ================================================================ */
+.vf-time { display: none; }
+html.motion .vf-time {
+  display: block; position: absolute; left: 50%; top: calc(100% + 26px); width: 60%; height: 6px; translate: -50% 0;
+  border-radius: 3px; overflow: hidden; background: rgba(var(--fg), .24); opacity: 0; will-change: transform, opacity;
+}
+.vf-time b { display: block; height: 100%; border-radius: inherit; background: var(--pn); transform: translateX(-100%); will-change: transform; }
+@media (max-width: 860px) { html.motion .vf-time { top: auto; bottom: calc(100% + 20px); height: 5px; } }
+/* di giorno il colore chiaro si perderebbe sul fondo: barra e puntino acceso prendono quello scuro del nome */
+html.day .vf-time b, html.day .vf-dots b { background: color-mix(in srgb, var(--pg) 58%, #17181F); }
+
+/* ================================================================
+   TELEFONO COME IL PC: al tocco i link rispondono subito, premuti
+   appena sotto il dito (sul PC ci pensa lo slime attorno al mouse).
+   ================================================================ */
+@media (hover: none) {
+  .brand, .btn, .btn-line, .foot a, .faq summary { transition: scale .16s var(--ease-out); }
+  .brand:active, .btn-line:active, .foot a:active { scale: .95; }
+  .faq summary:active { scale: .985; }
+}
+button, a, summary { touch-action: manipulation; }
+
+/* Leggibilita': testi delle schede pieni, e un velo morbido tra "Crick" e la biografia */
+.goo .card p { opacity: 1; }
+.has-slime .about-text { position: relative; isolation: isolate; }
+.has-slime .about-text::before {
+  content: ""; position: absolute; z-index: -1; inset: 18% -9% -14%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(var(--halo), .74) 45%, rgba(var(--halo), 0));
+}
+@media (max-width: 860px) { .has-slime .about-text::before { inset-inline: 0; } }
+
+/* ================================================================
+   ESEMPI SUL TELEFONO, piu' leggeri: titolo grande su tutta la riga,
+   una sola fila di gocce (la goccia accesa si riempie col video) al
+   posto di numero, puntini e barra; due etichette su una riga sola.
+   ================================================================ */
+@media (max-width: 860px) {
+  html.motion .works .vf-side h2 { font-size: min(7.4vw, 34px); max-width: none; white-space: nowrap; }
+  html.motion .works-note { top: calc(74px + min(7.4vw, 34px) * 1.05 + 9px); }
+  html.motion .vf-count, html.motion .vf-time { display: none; }
+  html.motion .vf-meta { top: calc(74px + min(7.4vw, 34px) * 1.05 + 14px); }
+  html.motion .vf-dots { margin: 0; }
+  .vf-dots i.on { width: 46px; background: color-mix(in srgb, var(--pn) 42%, transparent); }
+  .vf-dots b { position: absolute; inset: 0; border-radius: inherit; background: var(--pn); opacity: 0; transform: translateX(-100%); }
+  .vf-dots i.on b { opacity: 1; }
+  html.motion .vf-drag { top: 17%; }
+  html.motion .vf-feats { flex-wrap: nowrap; }
+  html.motion .vf-title { font-size: min(4.05vw, 17px); white-space: nowrap; }
+  html.motion .vf-feats li { font-size: min(3.3vw, 13px); padding-inline: min(2.5vw, 11px); white-space: nowrap; }
+  html.motion .vf-feats li:nth-child(n + 3) { display: none; }
+}
+@media (max-width: 860px) and (max-height: 760px) { html.motion .vf-biz { display: block; } html.motion .vf-now { gap: 8px; } }
+@media (max-width: 860px) and (max-height: 600px) { html.motion .vf-feats { display: none; } }

@@ -23,7 +23,7 @@ window.CrickSlime = (() => {
     const plain = Math.max(...c) - Math.min(...c) < 30, d = plain ? 0.1 : 0.84 * Math.pow(v / 255, 2.5);
     return v / 255 + (d - v / 255) * day.v;
   });
-  const pace = () => { let sum = 0; return (dt) => { sum += dt; if (sum < 10.5) return 0; const v = sum; sum = 0; return v; }; };
+  const pace = () => { let sum = 0; return (dt, now) => { sum += dt; if (sum < 10.5 && !now) return 0; const v = sum; sum = 0; return v; }; };
   const quality = { k: 1, on: new Set(), change(k) { quality.k = k; quality.on.forEach((f) => f()); } };
   function guard(ticker) {
     const STEPS = [1, 0.8, 0.64, 0.5]; let step = 0, sum = 0, n = 0, slow = 0, before = 0, rest = 3000;
@@ -57,7 +57,6 @@ window.CrickSlime = (() => {
     const U = {}; names.forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
     return { pr, U };
   };
-  const program = (gl, frag, names) => finish(gl, begin(gl, frag), names);
   // come begin, ma aspetta che la scheda grafica abbia finito senza fermare la pagina. Risponde null se non riesce
   const link = (gl, frag) => {
     const ext = gl.getExtension("KHR_parallel_shader_compile"), pr = begin(gl, frag);
@@ -77,6 +76,7 @@ window.CrickSlime = (() => {
      fotogramma. opt.word = parola di plasma dentro lo stesso campo (caricamento): { text, font, size(w, h), on, swell, shake, zoom };
      word.ready dice quando e pronta. opt.shape = sagoma della prima goccia: WAVES coppie coseno/seno (tutte a zero = tonda; se manca non si calcola). */
   const WAVES = 14;
+  let first = Promise.resolve(); // lo sfondo si prepara per primo; parole, tasti, schede e foto aspettano lui, cosi la pagina si apre prima
   function pool(cv, host, blobs, step, ticker, opt = {}) {
     const gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false });
     if (!gl) return false;
@@ -86,25 +86,58 @@ precision highp float;
 uniform vec2 res;     // pixel della tela
 uniform float unit;   // pixel in una unita di misura
 uniform float t, dim, day; // day = giorno (1) o notte (0); dim = quanto sono luminose le gocce
-uniform vec3 b[${N}]; // x, y, raggio
+uniform vec4 b[${N}]; // x, y, raggio, forza (di solito 1: scende quando una goccia si scioglie in un altra)
 uniform vec3 c[${N}]; // colore
 uniform float calm;   // 1 = gocce ben tonde
+uniform int used;     // quante gocce sono accese: quelle di scorta, spente, non costano niente
 uniform vec3 logo[${N}]; // quanto ogni goccia e il logo di Crick (0-1, sfera arancio e blu con la C sopra), di quanto e girata, quanto si vede la C
 ${opt.shape ? `uniform vec2 wave[${WAVES}];` : ""} // sagoma della prima goccia
-${opt.word ? `uniform vec4 word, wbox; uniform vec2 wts; uniform float wrange; uniform sampler2D wmap;   // word = accesa, gonfia, scossa, ingrandita; wbox = centro e mezza misura
+${opt.word ? `uniform float glow; uniform vec3 wgrow; uniform vec4 word, wbox; uniform vec2 wts; uniform float wrange; uniform sampler2D wmap;   // word = accesa, gonfia, scossa, ingrandita; wbox = centro e mezza misura
 float wtexel(vec2 i) { vec4 v = texture2D(wmap, (i + .5) / wts); return ((v.r * 65280. + v.g * 255.) / 65535. - .5) * 2. * wrange; }
 float wdist(vec2 p) {
   vec2 q = clamp(((p - wbox.xy) / wbox.zw * .5 + .5) * wts - .5, vec2(0.), wts - 1.001), i = floor(q), h = q - i;
   return mix(mix(wtexel(i), wtexel(i + vec2(1., 0.)), h.x), mix(wtexel(i + vec2(0., 1.)), wtexel(i + vec2(1., 1.)), h.x), h.y);
 }
 vec3 wtone(float i) { return i < .5 ? vec3(.91, .44, .24) : i < 1.5 ? vec3(.85, .59, .79) : i < 2.5 ? vec3(.44, .50, .91) : vec3(.84, .69, .41); }` : ""}
+${opt.icons ? `uniform float clear; uniform vec4 icon; uniform float jelly, melt; uniform vec3 tint, tint2; uniform float turn; uniform sampler2D imap, imap2;   // icon = centro, grandezza, giro; jelly = quanto trema; imap e imap2 = i modelli 3D gia disegnati (vedi MODELS), turn = da uno all altro
+uniform float grain;   // grain = quanto e grande un pixel della mappa
+// il passaggio e un onda che sale: sotto c e gia l oggetto nuovo, sopra ancora quello vecchio, e dove si toccano sono fusi. Mai una palla
+float front(vec2 v) { return v.y + (turn * 2. - 1.) * 1.02 + .035 * sin(v.x * 7. + t * 1.6) + .02 * sin(v.x * 13. - t * 1.1); }
+vec4 join(vec4 a, vec4 b, vec2 v) {
+  float w = smoothstep(-.34, .34, front(v)), x = w * (1. - w), k = clamp(w + (a.z - b.z) * 1.6 * x, 0., 1.);   // la luce la da quello che in quel punto c e davvero
+  return vec4(mix(a.xy, b.xy, k), mix(min(a.z, 1.), min(b.z, 1.), w) - .34 * x, mix(a.w, b.w, k));
+}
+vec4 pick(vec2 q, vec2 v) {
+  if (turn < .002) return texture2D(imap, q);
+  if (turn > .998) return texture2D(imap2, q);
+  return join(texture2D(imap, q), texture2D(imap2, q), v);
+}
+vec4 ball(vec4 m, vec2 v) {   // melt = quanto e sciolto in palla, quando nasce dalle gocce o ci torna
+  float s = melt; if (s <= 0.) return m;
+  float r = length(v), R = mix(.05, .42, s), d = (m.z - .25) * .25, cut = r - mix(1.05, .36, s), b = r - mix(-.18, .42, s);
+  float h = clamp(.5 + .5 * (cut - d) / .10, 0., 1.), k = clamp(.5 + .5 * (d - b) / .16, 0., 1.);
+  d = mix(d, cut, h) + .10 * h * (1. - h); d = mix(d, b, k) - .16 * k * (1. - k);
+  h = max(h, k) * smoothstep(0., .5, s); vec2 n = vec2(v.x, -v.y) / max(R, r + .01);
+  return vec4(mix(m.xy, n * .48 + .5, h), d * 4. + .25, mix(m.w, 1., h));
+}
+vec4 model(vec2 v) { return ball(pick(vec2(v.x, -v.y) / 1.3 + .5, v), v); }
+float crisp = 1.;   // 1 = superficie continua, 0 = bordo netto tra due pezzi: li niente riflesso, farebbe puntini
+vec3 dir3(vec4 m) { vec2 a = m.xy * 2. - 1.; return vec3(a, sqrt(max(.02, 1. - dot(a, a)))); }
+vec4 modelSoft(vec2 v) {      // come model, ma con la luce ammorbidita: niente scalini dove una parte passa davanti a un altra
+  vec2 q = vec2(v.x, -v.y) / 1.3 + .5, e = vec2(grain, -grain); vec4 m = pick(q, v);
+  vec4 a = pick(q + e.xx, v), b = pick(q + e.xy, v), c = pick(q + e.yx, v), d = pick(q + e.yy, v);
+  vec3 n = .25 * (dir3(a) + dir3(b) + dir3(c) + dir3(d)); float l = length(n);
+  crisp = smoothstep(.955, .998, l); n /= max(l, .01);
+  return ball(vec4(n.xy * .5 + .5, m.z, mix(.25 * (a.w + b.w + c.w + d.w), m.w, .3)), v);
+}` : ""}
 void main() {
   vec2 p = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) / unit;
   // leggera deformazione: i bordi non sono mai cerchi perfetti
   vec2 q = p + (1. - .72 * calm) * vec2(.022 * sin(p.y * 7. + t * .31) + .012 * sin(p.y * 13. - t * .23),
                     .022 * cos(p.x * 6. - t * .27) + .012 * sin(p.x * 12. + t * .19));
-  float f = 1e-6; vec2 g = vec2(0.); vec3 col = vec3(0.);
+  float f = 1e-6, tiny = 1e-6; vec2 g = vec2(0.); vec3 col = vec3(0.);   // tiny = luce dei pezzetti piccoli, morbida come quella delle gocce grandi
   for (int i = 0; i < ${N}; i++) {
+    if (i >= used) break;
     vec2 d = q - b[i].xy, dir = d;
     float k = 1.1 / (b[i].z * b[i].z);
     ${opt.shape ? `if (i == 0) {        // raggio diverso in ogni direzione: da qui nascono le sagome
@@ -117,50 +150,91 @@ void main() {
       R = max(R, .2);
       float edge = smoothstep(.45, 1., len / (b[i].z * R)), Rl = mix(1., R, edge); // la luce segue la sagoma solo verso il bordo: niente pieghe al centro
       dir = (d - edge * dR / R * vec2(-d.y, d.x)) * (R * R) / (Rl * Rl); k /= R * R;
+    } else if (logo[i].x < -.5 && logo[i].z > 0.) { // cuoricino dello scoppio, solo nella prima pagina: logo.z = quanto e cuore, logo.y = di quanto e girato
+      float s1 = sin(logo[i].y), c1 = cos(logo[i].y), h = logo[i].z, r = b[i].z;
+      vec2 v = vec2(c1 * d.x + s1 * d.y, c1 * d.y - s1 * d.x) / vec2(1. + .12 * h, 1.);
+      float a = sqrt(v.x * v.x + .006 * r * r), w = v.y + h * (1.05 * a - .34 * v.x * v.x / r - .2 * r);
+      float m = h * (1.05 * v.x / sqrt(v.x * v.x + .16 * r * r) - .68 * v.x / r); // per la luce il solco e piu dolce: niente pieghe scure
+      d = vec2(v.x, w); v = vec2(v.x + w * m, w); dir = vec2(c1 * v.x - s1 * v.y, s1 * v.x + c1 * v.y);
     }` : ""}
-    float e = exp(-k * dot(d, d));
-    f += e; g -= 2. * k * dir * e; col += e * c[i];
+    float e = b[i].w * exp(-k * dot(d, d));
+    f += e; g -= 2. * k * dir * e; col += e * c[i]; tiny += e * (logo[i].x < 0. ? b[i].z / .09 : 1.);
   }
   
   ${opt.word ? `if (word.x > 0.) {   // la parola e un altro campo di forza: per questo si fonde con le gocce
     vec2 v = wbox.xy + (p - wbox.xy) / word.w;
     v += word.z * (.0085 * vec2(sin(p.y * 34. + t * 9.), cos(p.x * 27. - t * 10.)) + .004 * vec2(sin(p.x * 61. + t * 17.), cos(p.y * 66. + t * 15.)));
+    if (wgrow.z > 0.) v.y -= wgrow.z * (.5 + .3 * sin(p.x * 31. + 1.) + .2 * sin(p.x * 53. + t * .8)) * smoothstep(-.10, .20, (v.y - wbox.y) * wgrow.y);   // cola verso il basso
     vec2 a = abs(v - wbox.xy) - wbox.zw;
     if (max(a.x, a.y) < 0.) {
       float z = .0045, d = wdist(v), u = (p.x * 1.5 + p.y * 2.2 + .22 * sin(p.y * 11. + t * 1.6) + .2 * sin(p.x * 9. - t * 1.3) + t * .35) * 2.;
       vec2 gd = vec2(wdist(v + vec2(z, 0.)) - d, wdist(v + vec2(0., z)) - d) / z;
+      if (wgrow.x < 2.) {   // le lettere si allargano da cinque punti, dove entrano le gocce: prima li non c e niente
+        vec2 e = (v - wbox.xy) * wgrow.y; e.x = (fract(e.x / .2 + .5) - .5) * .2;
+        float len = length(e), c = (len - wgrow.x + .012 * sin(p.x * 40. + t * 2.) + .012 * sin(p.y * 34. - t * 1.7)) / wgrow.y;
+        float h = clamp(.5 + .5 * (c - d) / .03, 0., 1.);
+        d = mix(d, c, h) + .03 * h * (1. - h); gd = mix(gd, e / (len + 1e-4), h);
+      }
       d -= word.y + word.z * .0055 * sin(p.x * 21. - t * 8.);
       float in1 = min(d, 0.), k = exp(in1 / .013), w = .333 * exp(d < 0. ? .42 * (1. - k) : -d * 32.3);
       float m4 = mod(u, 4.), i = floor(m4), r = m4 - i; r = r * r * (3. - 2. * r);
-      f += w; g -= w * 32.3 * k * gd; col += w * mix(wtone(i), wtone(mod(i + 1., 4.)), r); 
+      f += w; g -= w * 32.3 * k * gd; tiny += w; col += w * mix(wtone(i), wtone(mod(i + 1., 4.)), r); 
     }
   }` : ""}
-  col /= f; g /= f;
-  float aa = length(g) / unit * 1.1 + 1e-4;
+  float ico = 0., shade = 1.; vec3 n3 = vec3(0., 0., 1.);
+  ${opt.icons ? `if (icon.z > .002) {   // l oggetto dell attivita: un altro campo di forza, cosi nasce dalle gocce
+    vec2 v = (p - icon.xy) / icon.z; float s1 = sin(icon.w), c1 = cos(icon.w);
+    v = vec2(c1 * v.x + s1 * v.y, c1 * v.y - s1 * v.x);
+    v += jelly * vec2(sin(v.y * 7. + t * 1.5) + .5 * sin(v.y * 13. - t * 1.1), cos(v.x * 6. - t * 1.3) + .5 * cos(v.x * 12. + t));
+    float far = max(abs(v.x), abs(v.y));
+    if (far < .645) {
+      vec4 m = modelSoft(v); float d = (m.z - .25) * .25;     // d = quanto manca al bordo
+      float w = .333 * exp(d < 0. ? -d * 30. : -d * 9.) * (1. - smoothstep(.08, .18, d)) * (1. - smoothstep(.55, .645, far));
+      vec2 gd = vec2(model(v + vec2(.006, 0.)).z - m.z, model(v + vec2(0., .006)).z - m.z) * .25 / .006;
+      gd = vec2(c1 * gd.x - s1 * gd.y, s1 * gd.x + c1 * gd.y) / icon.z;
+      f += w; g -= w * (d < 0. ? 30. : 9.) * gd; tiny += w; col += w * mix(tint, tint2, smoothstep(-.13, .13, front(v))); ico += w;
+      vec2 a = m.xy * 2. - 1.; a = vec2(c1 * a.x + s1 * a.y, c1 * a.y - s1 * a.x);
+      n3 = vec3(a, sqrt(max(.02, 1. - dot(a, a)))); shade = mix(mix(.42, 1., m.w), .30 + 1.05 * m.w, clear);
+    }
+  }
+  f += 1e-6; ico /= f; shade = mix(1., shade, ico);` : ""}
+  col /= f; g /= f; tiny = .12 * tiny / f;
+  float aa = min(length(g) / unit * 1.1, .3) + 1e-4;
   float m = smoothstep(-aa, aa, log(f / .333));           // dentro o fuori dalla goccia
-  vec3 n = normalize(vec3(-g.x * .12, g.y * .12, 1.));    // curva della superficie
+  vec3 n = normalize(vec3(-g.x * tiny, g.y * tiny, 1.));    // curva della superficie
+  n = normalize(mix(n, n3, ico));
   vec3 L = normalize(vec3(-.45, .7, .55));
   float l = max(dot(n, L), 0.);
   float plasma = .5 + .5 * sin(q.x * 9. + sin(q.y * 8. + t * .3) * 1.6 + t * .2);
   float s = max(dot(reflect(vec3(0., 0., -1.), n), L), 0.);
   // cuore scuro e bordo acceso, come gelatina con la luce dentro
   vec3 body = col * (.20 + .26 * l + .10 * plasma + .80 * pow(max(1. - n.z, 0.), 1.6));
-  ${opt.word ? "body += col * .42 * word.x;" : ""}   // plasma: piu acceso delle gocce
-  body += pow(s, 9.) * .16 * (col * .5 + .5);
-  body += clamp((s - .975) / .02, 0., 1.) * .55 * vec3(1., .97, .92);
+  ${opt.word ? "body += col * .42 * glow;" : ""}   // plasma: piu acceso delle gocce
+  float icon_on = ${opt.icons ? "step(.002, icon.z)" : "0."};
+  body = mix(body, col * (.30 + .80 * l + .60 * pow(max(1. - n.z, 0.), 1.6)) * shade, ico);
+  ${opt.icons ? "float calmo = mix(1., crisp, ico);" : "float calmo = 1.;"}
+  body += pow(s, 9.) * .16 * (col * .5 + .5) * calmo;
+  body += ico * pow(s, 30.) * .22 * calmo;
+  body += clamp((s - .975) / .02, 0., 1.) * .55 * vec3(1., .97, .92) * calmo;
   float near = min(f / .333, 1.);
   vec3 bg = vec3(.0706, .0745, .0941) + col * near * near * .10; // alone leggero intorno
-  body *= dim;
+  float lit = mix(dim, 1., ico * .35); body *= lit;   // la sagoma e un po piu accesa delle gocce
   if (day > 0.) {   // di giorno: gelatina chiara e piena di luce, che si schiarisce dove c e da leggere
     vec3 c2 = mix(col, vec3(1.), .20), paper = vec3(.9255, .9294, .9608);
     vec3 b2 = c2 * (.68 + .36 * l + .07 * plasma + .22 * pow(max(1. - n.z, 0.), 1.6)) + pow(s, 9.) * .14 + clamp((s - .975) / .02, 0., 1.) * .5;
-    body = mix(body, mix(paper, b2, dim), day);
-    bg = mix(bg, mix(paper, c2, near * near * .16 * dim), day);
+    b2 = mix(b2, mix(col, vec3(1.), .12) * (.50 + .62 * l) * mix(.55, 1., shade) + pow(s, 9.) * .16 + pow(s, 40.) * .3, ico);
+    body = mix(body, mix(paper, b2, lit), day);
+    bg = mix(bg, mix(paper, c2, near * near * .16 * lit), day);
+  }
+  if (icon_on > 0. && ico > .001) {   // gelatina trasparente: al centro si vede cosa c e dietro, verso i bordi si fa piu piena
+    float rim = max(1. - n.z, 0.) * 1.0, pass = smoothstep(.15, 1., dot(n, normalize(vec3(.5, -.72, .42))));
+    body = mix(body, mix(bg, body, mix(mix(.52, .40, clear), .97, min(rim * 1.5, 1.))) + col * pass * mix(.16, .10, day) * lit + pow(s + 1e-4, 14.) * .10, ico * (1. - melt));   // finche si scioglie torna piena come le gocce
   }
   if (calm > 0.) {
     // o = punto dentro la sfera, da -1 a 1. Tra due gocce che si toccano e una via di mezzo: cosi si fondono senza tagli
     vec2 o = vec2(0.), oc = vec2(9.); float mark = 0., best = 0., tilt = 0., face = 0., sum = 1e-12;
     for (int i = 0; i < ${N}; i++) {
+      if (i >= used) break;
       vec2 v = (q - b[i].xy) / b[i].z; float e = exp(-dot(v, v)), w = e * e * e;
       sum += w; o += w * v; mark += w * logo[i].x;
       if (e > best) { best = e; oc = v; tilt = logo[i].y; face = logo[i].z; }   // la C e quella della goccia piu vicina
@@ -181,8 +255,64 @@ void main() {
   }
   gl_FragColor = vec4(mix(bg, body, m), 1.);
 }`;
+    /* oggetti 3D (opt.icons): a ogni fotogramma il modello si disegna in una mappa piccola (da che parte guarda la superficie,
+       quanto manca al bordo, quanta ombra) e il disegno grande la legge. Cosi ruota davvero ma costa poco */
+    const ic = opt.icons; let M3 = null;
+    const sendIcons = async () => {
+      M3 = null; if (!ic) return;
+      ic.ready = false;
+      const half = gl.getExtension("OES_texture_half_float"), fine = half && gl.getExtension("OES_texture_half_float_linear") && gl.getExtension("EXT_color_buffer_half_float");
+      const now = U, progs = await Promise.all(MODELS.map((m) => link(gl, TOOLS + m + MARCH)));
+      if (!progs.every(Boolean) || U !== now) return;
+      // quanto e veloce questa scheda grafica? Si cronometra qualche disegno e si sceglie la definizione piu alta che resta fluida (a riposo va piano: 5 ms qui sono circa 2 mentre lavora)
+      const m3 = progs.map((pr) => { const u = { pr }; ["view", "spin", "act"].forEach((n) => { u[n] = gl.getUniformLocation(pr, n); }); return u; });
+      const back = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.viewport(0, 0, W, H); gl.useProgram(U.pr); };
+      const T = 384, test = gl.createTexture(), tfb = gl.createFramebuffer(), dot1 = new Uint8Array(4);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, test); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, T, T, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, tfb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, test, 0); back();
+      // il primo disegno di ognuno e sempre lento: si fa adesso, uno alla volta, prima che servano
+      for (const u of m3) { await new Promise((ok) => setTimeout(ok, 60)); if (U !== now) return; paintModel(u, tfb, T, ic.spinA); back(); }
+      const time = (n) => { gl.bindFramebuffer(gl.FRAMEBUFFER, tfb); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot1); const a = performance.now(); for (let i = 0; i < n; i++) paintModel(m3[0], tfb, T, ic.spinA); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot1); const v = performance.now() - a; back(); return v; };   // in tutto, attesa compresa
+      let cost = 99; for (let i = 0; i < 4; i++) { await new Promise((ok) => setTimeout(ok, 60)); if (U !== now) return; cost = Math.min(cost, Math.max(0, time(14) - time(2)) / 12); }
+      ic.side = clamp(ic.sides[0], ic.sides[1], Math.round(T * Math.sqrt(7 / Math.max(cost, 0.05)) / 32) * 32);
+      if (cost < 1.2) { opt.pixels = ic.sharp; resize(); }   // scheda veloce: anche lo sfondo sale di definizione
+      gl.deleteFramebuffer(tfb); gl.deleteTexture(test);
+      const maps = [0, 1].map((n) => {   // due mappe: l'oggetto di adesso e quello in arrivo
+        const tex = gl.createTexture(), fb = gl.createFramebuffer();
+        gl.activeTexture(gl.TEXTURE1 + n); gl.bindTexture(gl.TEXTURE_2D, tex); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([q, r]) => gl.texParameteri(gl.TEXTURE_2D, q, r));
+        const make = (type) => {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ic.side, ic.side, 0, gl.RGBA, type, null);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+          return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        };
+        const type = fine && make(half.HALF_FLOAT_OES) ? half.HALF_FLOAT_OES : make(gl.UNSIGNED_BYTE) ? gl.UNSIGNED_BYTE : 0;
+        return type && { tex, fb, type, n };
+      });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
+      if (!maps.every(Boolean)) return;
+      gl.useProgram(U.pr); gl.uniform1i(U.imap, 1); gl.uniform1i(U.imap2, 2);
+      M3 = { m3, maps, S: ic.side }; ic.ready = true;
+    };
+    const paintModel = (u, fb, S, spin) => {
+      gl.useProgram(u.pr); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, S, S);
+      gl.uniform2f(u.view, S, 1.3); gl.uniformMatrix3fv(u.spin, false, spin); gl.uniform2fv(u.act, ic.act);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    const drawModel = () => {
+      const { m3, maps } = M3, k = ic.morph[2], S = Math.round(ic.side * quality.k);
+      if (S !== M3.S) {   // il dispositivo fatica: anche le mappe diventano piu piccole
+        M3.S = S;
+        maps.forEach((m) => { gl.activeTexture(gl.TEXTURE1 + m.n); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, m.type, null); });
+        gl.activeTexture(gl.TEXTURE0);
+      }
+      if (k <= 0.998) paintModel(m3[ic.morph[0]], maps[0].fb, S, ic.spinA);
+      if (k >= 0.002) paintModel(m3[ic.morph[1]], maps[1].fb, S, ic.spinB);   // durante il passaggio si vedono tutti e due, fusi
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(U.pr);
+    };
     let U = null, W = 0, H = 0, unit = 1, visible = false;
-    const pos = new Float32Array(N * 3), colors = new Float32Array(N * 3);
+    const pos = new Float32Array(N * 4), colors = new Float32Array(N * 3), logos = new Float32Array(N * 3);
     // tetto ai pixel (1 milione se non detto): nitido, ma leggero anche su schermi grandi
     const resize = () => {
       const w = host.offsetWidth, h = host.offsetHeight;
@@ -192,22 +322,23 @@ void main() {
       W = cv.width = nw; H = cv.height = nh; unit = Math.sqrt(W * H);
       gl.viewport(0, 0, W, H); gl.uniform2f(U.res, W, H); gl.uniform1f(U.unit, unit);
     };
-    const setup = () => {
-      const P = program(gl, FRAG, ["res", "unit", "t", "b", "c", "dim", "wave", "calm", "logo", "word", "wbox", "wts", "wrange", "wmap", "day"]);
-      if (!P) { cv.style.display = "none"; return; }
-      U = P.U; gl.useProgram(P.pr);
+    // il programma si prepara in disparte: la pagina non si ferma ad aspettare la scheda grafica
+    const setup = async () => {
+      const P = finish(gl, await link(gl, FRAG), ["res", "unit", "t", "b", "c", "dim", "wave", "calm", "logo", "word", "glow", "wgrow", "clear", "wbox", "wts", "wrange", "wmap", "day", "used", "icon", "jelly", "melt", "tint", "tint2", "turn", "grain", "imap", "imap2"]);
+      if (!P) { if (!gl.isContextLost()) cv.style.display = "none"; return false; }
+      U = P.U; U.pr = P.pr; gl.useProgram(P.pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      W = 0; resize();
+      sendIcons(); W = 0; resize(); return true;
     };
     cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); U = null; });
     cv.addEventListener("webglcontextrestored", setup);
-    setup();
+    const up = setup(); first = up.catch(() => false);
     new ResizeObserver(resize).observe(host); quality.on.add(resize);
     // mappa della parola: quanto manca al bordo delle lettere, in unita della tela
     const word = opt.word; let wm = null;
-    if (word) word.ready = !U ? Promise.resolve(false) : document.fonts.load(word.font.replace("$", "40px"), word.text).then(async () => {
+    if (word) word.ready = document.fonts.load(word.font.replace("$", "40px"), word.text).then(async () => {
       const w = host.offsetWidth, h = host.offsetHeight, side = Math.sqrt(w * h), fs = word.size(w, h), c2 = document.createElement("canvas"), x2 = c2.getContext("2d", { willReadFrequently: true });
       x2.font = word.font.replace("$", fs + "px");
       const q = x2.measureText(word.text), bw = q.width + fs * 0.9, bh = fs * 1.6, k = Math.min(1.2, Math.sqrt(1.6e5 / (bw * bh)));
@@ -215,45 +346,220 @@ void main() {
       x2.setTransform(k, 0, 0, k, 0, 0); x2.font = word.font.replace("$", fs + "px"); x2.textAlign = "center";
       x2.fillText(word.text, bw / 2, bh / 2 + (q.actualBoundingBoxAscent - q.actualBoundingBoxDescent) / 2);
       const range = fs * 0.45, data = await compute({ px: x2.getImageData(0, 0, c2.width, c2.height).data, w: c2.width, h: c2.height, k, range, gum: 2 });
-      if (!U) return false;
+      if (!await up || !U) return false;
       // la mappa grezza ha gradini e uno spigolo in mezzo alle lettere: la ammorbidisco, cosi sembrano gelatina piena
-      const n = c2.width, m = c2.height, tmp = new Float32Array(Math.max(n, m)); let a = new Float32Array(n * m);
-      for (let i = 0; i < a.length; i++) a[i] = data[i * 4] * 256 + data[i * 4 + 1];
-      const rad = Math.max(1, Math.round(fs * k * 0.014));
-      for (let pass = 0; pass < 6; pass++) {
-        const len = pass % 2 ? m : n, rows = pass % 2 ? n : m, st = pass % 2 ? n : 1, rs = pass % 2 ? 1 : n;
-        for (let y = 0; y < rows; y++) {
-          const at = y * rs, get = (x) => a[at + Math.min(len - 1, Math.max(0, x)) * st];
-          let sum = 0; for (let x = -rad; x <= rad; x++) sum += get(x);
-          for (let x = 0; x < len; x++) { tmp[x] = sum / (2 * rad + 1); sum += get(x + rad + 1) - get(x - rad); }
-          for (let x = 0; x < len; x++) a[at + x * st] = tmp[x];
-        }
-      }
-      for (let i = 0; i < a.length; i++) { const q = Math.round(a[i]); data[i * 4] = q >> 8; data[i * 4 + 1] = q & 255; }
+      soften(data, c2.width, c2.height, Math.max(1, Math.round(fs * k * 0.014)));
       texture(gl, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, c2.width, c2.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
       gl.uniform1i(U.wmap, 0); gl.uniform2f(U.wts, c2.width, c2.height); gl.uniform1f(U.wrange, range / side);
-      word.wide = q.width / w; wm = [bw / side / 2, bh / side / 2];
+      word.wide = q.width / w; word.len = q.width / side; wm = [bw / side / 2, bh / side / 2];
       return true;
     }).catch(() => false);
     const beat = pace();
     new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }).observe(host);
     ticker.add((t, dt) => {
-      if (!visible || !U || !(dt = beat(dt))) return;
+      if (!visible || !U || !(dt = beat(dt, opt.lock && opt.lock()))) return;   // lock = va disegnata a ogni fotogramma, per restare attaccata alla pagina
       step(t, dt);
+      let n = 0; // solo quelle accese (b.off = goccia di scorta), una di fila all'altra
       blobs.forEach((b, i) => {
-        pos[i * 3] = b.x * W / unit; pos[i * 3 + 1] = b.y * H / unit; pos[i * 3 + 2] = b.r;
-        for (let j = 0; j < 3; j++) colors[i * 3 + j] = b.c[j] / 255;
+        if (b.off) return;
+        pos[n * 4] = b.x * W / unit; pos[n * 4 + 1] = b.y * H / unit; pos[n * 4 + 2] = b.r; pos[n * 4 + 3] = b.a === undefined ? 1 : b.a;
+        for (let j = 0; j < 3; j++) { colors[n * 3 + j] = b.c[j] / 255; if (opt.logo) logos[n * 3 + j] = opt.logo[i * 3 + j]; }
+        n++;
       });
+      gl.uniform1i(U.used, n);
       if (word && wm) {
-        gl.uniform4f(U.word, word.on, word.swell, word.shake, word.zoom);
-        gl.uniform4f(U.wbox, W / unit / 2, window.innerHeight / 2 / host.offsetHeight * H / unit, wm[0], wm[1]);
+        gl.uniform4f(U.word, word.on, word.swell, word.shake, word.zoom); gl.uniform3f(U.wgrow, word.grow === undefined ? 9 : word.grow, word.per || 1, word.drip || 0); gl.uniform1f(U.glow, word.glow === undefined ? word.on : word.glow);
+        const sc = W / unit / host.offsetWidth;   // cx, cy = centro della parola in pixel della pagina; se non c e, sta in mezzo allo schermo
+        gl.uniform4f(U.wbox, word.cx === undefined ? W / unit / 2 : word.cx * sc, (word.cy === undefined ? window.innerHeight / 2 : word.cy) * sc, wm[0], wm[1]);
       }
-      gl.uniform1f(U.dim, opt.dim || 1); gl.uniform1f(U.day, day.v); gl.uniform1f(U.calm, opt.calm || 0); if (opt.logo) gl.uniform3fv(U.logo, opt.logo); gl.uniform1f(U.t, t); if (opt.shape) gl.uniform2fv(U.wave, opt.shape);
-      gl.uniform3fv(U.b, pos); gl.uniform3fv(U.c, colors);
+      gl.uniform1f(U.dim, opt.dim || 1); gl.uniform1f(U.day, day.v); gl.uniform1f(U.calm, opt.calm || 0); if (opt.logo) gl.uniform3fv(U.logo, logos); gl.uniform1f(U.t, t); if (opt.shape) gl.uniform2fv(U.wave, opt.shape);
+      if (ic) { if (M3 && ic.at[2] > 0.002) drawModel(); gl.uniform4fv(U.icon, ic.at); gl.uniform1f(U.jelly, ic.jelly); gl.uniform1f(U.clear, ic.clear || 0); gl.uniform1f(U.melt, ic.melt); gl.uniform3fv(U.tint, ic.tint); gl.uniform3fv(U.tint2, ic.tint2); gl.uniform1f(U.turn, ic.morph[2]); gl.uniform1f(U.grain, 1 / (M3 ? M3.S : 1)); }
+      gl.uniform4fv(U.b, pos); gl.uniform3fv(U.c, colors);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
-    return !!U;
+    return up; // promessa: vera quando lo sfondo e pronto, falsa se non si puo fare
   }
+
+  // la mappa grezza ha gradini e uno spigolo in mezzo alle forme: qui si ammorbidisce, cosi sembrano gelatina piena
+  function soften(data, n, m, rad) {
+    const a = new Float32Array(n * m), tmp = new Float32Array(Math.max(n, m));
+    for (let i = 0; i < a.length; i++) a[i] = data[i * 4] * 256 + data[i * 4 + 1];
+    for (let pass = 0; pass < 6; pass++) {
+      const len = pass % 2 ? m : n, rows = pass % 2 ? n : m, st = pass % 2 ? n : 1, rs = pass % 2 ? 1 : n;
+      for (let y = 0; y < rows; y++) {
+        const at = y * rs, get = (x) => a[at + Math.min(len - 1, Math.max(0, x)) * st];
+        let sum = 0; for (let x = -rad; x <= rad; x++) sum += get(x);
+        for (let x = 0; x < len; x++) { tmp[x] = sum / (2 * rad + 1); sum += get(x + rad + 1) - get(x - rad); }
+        for (let x = 0; x < len; x++) a[at + x * st] = tmp[x];
+      }
+    }
+    for (let i = 0; i < a.length; i++) { const q = Math.round(a[i]); data[i * 4] = q >> 8; data[i * 4 + 1] = q & 255; }
+  }
+
+  /* ---------- Oggetti 3D delle attivita ----------
+     Pizza, dente, maglietta, bilanciere, calice, elmetto (lavori veri): ognuno e una formula (map) che dice quanto manca alla superficie.
+     Un programma per ognuno: piccoli, si preparano in parallelo senza fermare la pagina.
+     Escono: rg = da che parte guarda la superficie, b = quanto manca al bordo, a = quanta luce arriva (1 = piena). */
+  const TOOLS = `
+precision highp float;
+uniform vec2 view;   // lato della mappa in pixel, meta del campo inquadrato
+uniform mat3 spin;   // come e girato
+uniform vec2 act;    // fetta di pizza che si stacca, vino che oscilla
+float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
+float smax(float a, float b, float k) { return -smin(-a, -b, k); }
+float seg(vec3 p, vec3 a, vec3 b, float r1, float r2) { p -= a; b -= a; float h = clamp(dot(p, b) / dot(b, b), 0., 1.); return length(p - b * h) - mix(r1, r2, h); }
+float slab(vec3 p, vec3 s, float r) { vec3 q = abs(p) - s; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.) - r; }
+float disc(float r, float x, float R, float h, float k) { vec2 q = vec2(r - R, abs(x) - h) + k; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - k; }`;
+  const MARCH = `
+vec3 look(vec3 p) {   // da che parte guarda la superficie: quattro assaggi
+  vec3 n = vec3(0.);
+  for (int i = 0; i < 4; i++) { vec3 e = i == 0 ? vec3(1., -1., -1.) : i == 1 ? vec3(-1., -1., 1.) : i == 2 ? vec3(-1., 1., -1.) : vec3(1.); n += e * map(p + e * .007); }
+  return normalize(n);
+}
+void main() {
+  vec2 uv = (gl_FragCoord.xy / view.x * 2. - 1.) * view.y;
+  vec3 ro = vec3(0., 0., 4.2), rd = normalize(vec3(uv, -4.2)), p; float t = 2.7, low = 9., at = 3., d; bool hit = false;
+  float skim = 0., st = 0., last = 9., lt = 0., px = 3.6 * view.y / view.x;   // skim = quanto il raggio ha sfiorato un bordo passando oltre: serve a togliere le scalette
+
+  for (int i = 0; i < 96; i++) {
+    d = map(spin * (ro + rd * t));
+    if (!hit && skim == 0. && d > last && last < .003 + px) { skim = 1. - max(last - .003, 0.) / px; st = lt; }
+    last = d; lt = t;
+    if (!hit) { if (d < low) at = t; hit = d < .003; }   // il primo punto toccato resta; dopo si misura solo quanto e spesso
+    low = min(low, d);
+    if (low < -.06 || t > 5.6 || (t > 4.2 && d > low + .3)) break;   // si allontana: basta cosi
+    t += max(abs(d) * .92, hit ? .008 : .0025);
+  }
+  if (!hit && low < .4) {   // passa vicino senza toccare: si cerca il punto piu vicino, cosi il contorno e pulito anche fuori
+    float s = low * .5;
+    for (int i = 0; i < 3; i++) {
+      float a = map(spin * (ro + rd * (at - s))), b = map(spin * (ro + rd * (at + s)));
+      if (a < low && a < b) { low = a; at -= s; } else if (b < low) { low = b; at += s; }
+      s *= .5;
+    }
+  }
+  p = spin * (ro + rd * at);
+  vec3 n = vec3(0.); float ao = 0.;
+  for (int i = 0; i < 6; i++) {   // quattro assaggi per capire da che parte guarda, due per l ombra
+    vec3 e = i == 0 ? vec3(1., -1., -1.) : i == 1 ? vec3(-1., -1., 1.) : i == 2 ? vec3(-1., 1., -1.) : vec3(1.);
+    if (i == 4) n = normalize(n);
+    float h = i == 4 ? .12 : .3; d = map(p + (i < 4 ? e * .007 : n * h));
+    if (i < 4) n += e * d; else ao += .5 * d / h;
+  }
+#ifdef CLEAR
+  if (hit) {   // trasparente: dal fondo si torna indietro fino alla parete lontana, e si vede attraverso quella vicina
+    float u = 5.6;
+    for (int i = 0; i < 48; i++) { d = map(spin * (ro + rd * u)); if (d < .004 || u < at) break; u -= max(d * .92, .004); }
+    p = spin * (ro + rd * u); vec3 nb = vec3(0.);
+    for (int i = 0; i < 4; i++) {
+      vec3 e = i == 0 ? vec3(1., -1., -1.) : i == 1 ? vec3(-1., -1., 1.) : i == 2 ? vec3(-1., 1., -1.) : vec3(1.);
+      nb += e * map(p + e * .007);
+    }
+    nb = normalize(nb) * spin;
+    ao = clamp(ao, 0., 1.) * (.12 + .55 * pow(1. - min(abs(nb.z), 1.), 1.3) + .55 * max(dot(nb, normalize(vec3(.5, -.6, -.6))), 0.));
+  }
+#endif
+  if (hit && skim > 0.) {
+    vec3 e = spin * (ro + rd * st), m = look(e); skim = skim * skim * (3. - 2. * skim);
+    ao = mix(ao, map(e + m * .12) / .12, skim); n = normalize(mix(n, m, skim) + 1e-4);
+  }
+  low = max(low, -.06);
+  n = n * spin;   // di nuovo come lo vede chi guarda
+  gl_FragColor = vec4(n.xy * .5 + .5, clamp(low * 2. + .25, 0., 1.), clamp(ao, 0., 1.));
+}`;
+  const MODELS = [
+`float base(vec3 p) {        // pizza intera, vista da sopra: pasta, cornicione, salame
+  float r = length(p.xy), a = atan(p.y, p.x), id = floor(a / .8976 + .5), e = .010 * sin(a * 3. + 1.) + .004 * sin(a * 5.);
+  float d = disc(r, p.z, .82, .07, .05);
+  d = smin(d, length(vec2(r - .82 - e, (p.z - .05) * .92)) - .125 - e, .07);
+  a -= id * .8976; id = mod(id + 7., 7.);
+  vec2 q = r * vec2(cos(a), sin(a)) - vec2(.53 + .05 * sin(id * 2.4), .03 * cos(id * 3.1));
+  d = smin(d, disc(length(q), p.z - .08, .145, .055, .045), .025);
+  return smin(d, disc(length(p.xy - vec2(.03, .02)), p.z - .08, .12, .05, .04), .025);
+}
+float map(vec3 p) {       // una fetta su sette si stacca
+  vec2 u = vec2(-.9009, .4339), n = vec2(-u.y, u.x);
+  float d = smax(base(p), -(abs(dot(p.xy, n)) * .9009 - dot(p.xy, u) * .4339) + .012, .05);
+  vec3 q = p - vec3(u * act.x, act.x * .35);
+  d = min(d, smax(base(q), abs(dot(q.xy, n)) * .9009 - dot(q.xy, u) * .4339 + .012, .05));
+  for (int i = 0; i < 2; i++) {   // fili di mozzarella
+    float s = i == 0 ? 1. : -1., k = i == 0 ? .42 : .6; vec2 w = u * .9009 * k + n * s * .4339 * k, o = n * s * .035;
+    d = smin(d, seg(p, vec3(w + o, .04), vec3(w + u * act.x - o, .04 + act.x * .35), .028, .022), .07);
+  }
+  return d;
+}`,
+`float map(vec3 p) {
+  vec3 q = vec3(sqrt(p.x * p.x + .004), p.y, sqrt(p.z * p.z + .004));   // specchiato, ma senza spigolo in mezzo
+  float d = slab(p - vec3(0., .3, 0.), vec3(.3, .16, .2), .27);
+  d = smin(d, length(q - vec3(.33, .53, .23)) - .24, .22);
+  d = smax(d, -(length(p - vec3(0., .98, 0.)) - .3), .2);
+  return smin(d, seg(q, vec3(.3, .1, .17), vec3(.36 + .05 * sin(p.y * 3.), -.86, .13), .25, .09), .16);
+}`,
+`float rect(vec2 p, vec2 s, float r) { vec2 q = abs(p) - s + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float map(vec3 p) {        // stoffa sottile, vuota dentro: dal collo si vede il dietro
+  p.z += .045 * sin(p.x * 3.4 + .7) + .035 * sin(p.y * 3.1 + p.x * 2.);
+  vec2 q = vec2(sqrt(p.x * p.x + .0004), p.y), s = q - vec2(.40, .42);
+  s = vec2(dot(s, vec2(.78, -.6258)), dot(s, vec2(.6258, .78)));
+  float body = rect(q - vec2(0., -.07), vec2(.46 + .035 * smoothstep(.1, -.8, p.y), .77), .05);
+  body = smax(body, dot(q - vec2(.25, .70), vec2(.32, .9474)), .05);
+  body = smin(body, rect(s - vec2(.22, 0.), vec2(.36, .205), .035), .07);
+  float u = clamp(-body / .20, 0., 1.), th = .022 + .095 * sqrt(u * (2. - u));
+  vec2 w = q - vec2(.47, .17); float a = atan(w.y, -w.x), l = length(w);
+  float up = smoothstep(0., .05, p.z), hem = exp(-pow((s.x - .505) / .010, 2.)) * smoothstep(-.3, -.2, -abs(s.y)) + exp(-pow((p.y + .755) / .010, 2.));
+  float fold = (.009 * sin(a * 6. + 1.6 + l * 3.) * smoothstep(.06, .24, l) * smoothstep(.60, .25, l) + .010 * sin(p.x * 13. + 1.6 * sin(p.y * 2.6)) * smoothstep(.1, -.6, p.y)) * up * smoothstep(.02, -.05, body);
+  // il collo e un anello solo: scende davanti, resta alto dietro, tocca le spalle ai lati
+  float k = clamp(1. - q.x * q.x / .073, 0., 1.), side = smoothstep(-.06, .06, p.z), neck = .688 - mix(.075, .215, side) * k * (1.45 - .45 * k);
+  float slope = 1. / sqrt(1. + pow(mix(.6, 1.7, side) * q.x / .27, 2.)), over = (p.y - neck) * slope;
+  float d = smax(body, abs(p.z) - th - fold + .012 * hem, .03);
+  d = smax(d, -max(max(abs(p.z) - th + .034, body + .03), max(.40 - p.y, q.x - .27)), .022);
+  d = smax(d, -smax(-over, q.x - .275, .04), .026);
+  float e = abs(p.z) - th + .012;
+  float band = length(max(abs(vec2(over + .030, e)) - vec2(.026, .006), 0.)) - .022;
+  band = smax(smax(band, q.x - .285, .06), p.y - .712 + .3 * max(q.x - .2, 0.), .05);
+  return smin(d, band, .034) * mix(.62, 1., smoothstep(.04, .2, d));
+}`,
+`float ring(float r, float x, vec2 c, vec2 s, float k) { vec2 q = abs(vec2(r, x) - c) - s + k; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - k; }
+float map(vec3 p) {
+  float x = abs(p.x), r = length(p.yz), a = atan(p.z, p.y);
+  float d = ring(r, x, vec2(0.), vec2(.038, .5), .02);                 // impugnatura
+  d = smin(d, ring(r, x, vec2(0., .78), vec2(.064, .34), .03), .04);  // manicotto
+  d = smin(d, ring(r, x, vec2(0., .40), vec2(.098, .038), .034), .03);
+  float e = ring(r, x, vec2(0., .505), vec2(.52, .060), .054);         // due dischi per lato
+  float f = ring(r, x, vec2(0., .635), vec2(.52, .060), .054);
+  f = smax(f, -ring(r, x, vec2(.30, .705), vec2(.140, .040), .036), .05);   // incavo: resta il bordo in rilievo
+  e = smax(e, -ring(r, x, vec2(.30, .435), vec2(.140, .040), .036), .05);
+  a = mod(a, 1.2566) - .6283;
+  f = smax(f, -(length(vec2(r * cos(a) - .30, r * sin(a) * .62)) - .070), .06);   // maniglie
+  d = smin(d, smin(e, f, .018), .035);
+  d = smin(d, ring(r, x, vec2(0., .755), vec2(.128, .048), .042), .035);       // fermo
+  return smin(d, ring(r, x, vec2(0., 1.108), vec2(.086, .030), .028), .03);
+}`,
+`float map(vec3 p) {
+  float r = length(p.xz), b = length(vec2(r, (p.y - .30) * .92)) - .62;
+  float d = smax(abs(b) - .036, p.y - .60, .05);
+  d = smin(d, smax(b, p.y - .38 - act.y * p.x - .012 * sin(p.x * 9. + act.y * 30.), .03), .03);
+  d = smin(d, seg(p, vec3(0., -.36, 0.), vec3(0., -.80, 0.), .055, .06), .14);
+  return smin(d, disc(r, p.y + .84, .48, .045, .04), .16);
+}`,
+`
+#define CLEAR
+float map(vec3 p) {        // elmetto da cantiere: calotta, tre nervature, tesa con il bordo, visiera davanti
+  p.y += .24; float x = sqrt(p.x * p.x + .0002), r = length(p * vec3(1.10, 1., .93));
+  float d = smax((r - .73) * .92, -p.y, .03);
+  float front = smoothstep(.15, .95, p.z), rim = length(p.xz * vec2(1.06, .93)) - .84 - .17 * front;
+  float y = p.y + .015 + .11 * p.z * p.z * front + .05 * (1. - front) * smoothstep(.3, .9, abs(p.z));
+  d = smin(d, smax(abs(y) - .026, rim, .03), .075);
+  d = smin(d, length(vec2(rim + .012, y)) - .040, .02);                                 // bordo tondo della tesa
+  float c = smax((r - .805) * .92, x - .075 - .02 * p.y, .03);                             // nervatura centrale
+  d = smin(d, smax(c, .10 - p.y, .04), .025);
+  float b = smax((r - .775) * .92, abs(x - .255 - .05 * p.y) - .034, .025);                 // due ai lati
+  d = smin(d, smax(b, .20 - p.y, .04), .022);
+  d = smax(d, -(length(vec2((r - .745) * .92, p.y - .075)) - .016), .015);                  // solco sopra la tesa
+  vec3 q = vec3(abs(p.z + .02) - .11, p.y - .36, 0.);                                       // prese d aria sui fianchi
+  d = smax(d, -max(length(max(abs(q.xy) - vec2(.012, .055), 0.)) - .020, max(.40 - x, .66 - r)), .015);
+  return d * .85;
+}`
+  ];
 
   /* da una sagoma (raggio per ogni direzione, in radianti; 0 = destra, PI/2 = giu) alle sue WAVES */
   function waves(radius) {
@@ -376,7 +682,7 @@ void main() {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     // i programmi si preparano subito, in disparte: ps = parole, pf = cornice (undefined finche non pronti)
     type = { gl, dead: false, wait: {} };
-    const get = (name, src, more) => { type.wait[name] = link(gl, src).then((pr) => (type[name] = finish(gl, pr, [...base, ...more]))); };
+    const get = (name, src, more) => { type.wait[name] = first.then(() => link(gl, src)).then((pr) => (type[name] = finish(gl, pr, [...base, ...more]))); };
     get("ps", MELTING, ["next", "k", "gum", "inkA", "inkB"]);
     get("pf", FRAME, ["label", "poke", "wave", "ink", "still"]);
     get("pb", BUTTON, ["poke", "wave", "dropA", "dropB", "full", "beat"]);
@@ -549,7 +855,8 @@ void main() {
     const set = (on) => { over = on; a.classList.toggle("over", on); };
     if (!still) {
     a.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { [poke.gx, poke.gy] = at(e); if (!over) { poke.x = poke.gx; poke.y = poke.gy; set(true); } } }, { passive: true });
-    a.addEventListener("pointerleave", () => set(false));
+    a.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") { [poke.x, poke.y] = [poke.gx, poke.gy] = at(e); set(true); } }, { passive: true }); // al tocco si gonfia sotto il dito
+    ["pointerleave", "pointercancel"].forEach((n) => a.addEventListener(n, () => set(false)));
     a.addEventListener("focus", () => { if (a.matches(":focus-visible")) { poke.x = poke.gx = w / 2 + bx; poke.y = poke.gy = h / 2 + BY; set(true); } });
     a.addEventListener("blur", () => set(false));
     a.addEventListener("click", (e) => { [wave.x, wave.y] = e.clientX ? at(e) : [w / 2 + bx, h / 2 + BY]; wave.s = 0; });
@@ -599,8 +906,8 @@ void main() {
     };
     const at = (e) => { const r = a.getBoundingClientRect(); return [e.clientX - r.left + P, e.clientY - r.top + P]; };
     a.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; [poke.gx, poke.gy] = at(e); if (!over) { over = true; poke.x = poke.gx; poke.y = poke.gy; } }, { passive: true });
-    a.addEventListener("pointerleave", () => { over = false; });
-    a.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { [wave.x, wave.y] = at(e); wave.s = 0; } }, { passive: true });
+    ["pointerleave", "pointercancel"].forEach((n) => a.addEventListener(n, () => { over = false; }));
+    a.addEventListener("pointerdown", (e) => { [wave.x, wave.y] = at(e); wave.s = 0; if (e.pointerType !== "mouse") { [poke.x, poke.y] = [poke.gx, poke.gy] = at(e); over = true; } }, { passive: true });
     new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }).observe(a);
     ticker.add((t, dt) => {
       if (!visible || !G.pb || !(dt = tick(dt))) return;
@@ -658,12 +965,14 @@ void main() {
   vec3 r = mix(c, inkA, .55);
   float pale = step(.65, stop);          // scheda crema: ombre piu leggere
   vec3 rim = r * (mix(.40, .74, pale) + mix(.62, .28, pale) * l) + (r * .5 + .5) * (pow(1. - n.z, 2.) * .28 + pow(s, 8.) * .16);
+  c *= mix(.62, 1., pale);              // dietro il testo un filo piu scuro: si legge meglio
   vec3 col = mix(rim, c, 1. - smoothstep(-24., -7., d)) + clamp((s - .95) / .03, 0., 1.) * .7;
   float a = 1. - smoothstep(-.6, .6, d);
   gl_FragColor = vec4(min(col, 1.) * a, a + shadow * (1. - a));
 }`;
 
-  async function cards(stack, { mouse = false, ticker }) {
+  async function cards(stack, { ticker }) {
+    await first;
     const glc = document.createElement("canvas");
     const gl = glc.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
     const P = gl && finish(gl, await link(gl, CARD), ["res", "size", "dpr", "t", "amp", "bend", "seed", "stop", "inkA", "inkB", "poke", "day"]);
@@ -677,14 +986,12 @@ void main() {
       const cv = document.createElement("canvas");
       cv.className = "card-goo"; cv.setAttribute("aria-hidden", "true"); el.prepend(cv);
       const o = { el, cv, x2: cv.getContext("2d"), i, y: null, bend: 0, push: 0, fresh: true, px: 0, py: 0, near: 0, on: false };
-      if (mouse) {
-        el.addEventListener("pointermove", (e) => {
-          if (e.pointerType !== "mouse") return;
+      // col mouse e col dito: il bordo si gonfia verso il punto toccato
+      ["pointermove", "pointerdown"].forEach((n) => el.addEventListener(n, (e) => {
           const r = el.getBoundingClientRect();
           o.px = (e.clientX - r.left) / r.width * o.w - o.w / 2; o.py = (e.clientY - r.top) / r.height * o.h - o.h / 2; o.on = true;
-        }, { passive: true });
-        el.addEventListener("pointerleave", () => { o.on = false; });
-      }
+      }, { passive: true }));
+      ["pointerleave", "pointercancel"].forEach((n) => el.addEventListener(n, () => { o.on = false; }));
       return o;
     });
     const fit = () => {
@@ -737,5 +1044,5 @@ void main() {
     return true;
   }
 
-  return { cards, pool, waves, words, frame, button, guard, quality, link, day };
+  return { cards, pool, waves, words, frame, button, guard, quality, link, day, first: () => first };
 })();

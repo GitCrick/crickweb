@@ -109,18 +109,32 @@ const BASE_BODY = "Ciao Cristian,\nho un'attività e vorrei un sito web.\n\nLa m
 document.querySelectorAll("[data-phone]").forEach((el) => { el.textContent = CONFIG.phone; });
 document.querySelectorAll("[data-email]").forEach((el) => { el.textContent = CONFIG.email; });
 
-// frase "dal vivo" accanto al puntino verde: cambia con l'ora del visitatore
+// frase "dal vivo" accanto al puntino verde: segue l'orologio del visitatore, minuto per minuto
 (function liveStatus() {
   const el = $("#c-status");
   if (!el) return;
+  let timer = 0;
+  const d2 = (x) => x.getDate() + "/" + (x.getMonth() + 1);
+  const write = () => {
+  clearTimeout(timer); timer = setTimeout(write, 60050 - Date.now() % 60000); // si riscrive appena scatta il minuto
   const now = new Date(), d = now.getDay(), h = now.getHours();
   const hhmm = now.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
   let msg;
-  if (d === 0 || d === 6) msg = `È il weekend: ti rispondo lunedì mattina.`;
+  // weekend e feste nazionali (giorno/mese) non si lavora: la risposta è promessa per il primo giorno lavorativo
+  const off = (x) => x.getDay() % 6 === 0 || ["1/1", "6/1", "25/4", "1/5", "2/6", "15/8", "1/11", "8/12", "25/12", "26/12"].includes(d2(x));
+  const next = new Date(now); let days = 0;
+  do { next.setDate(next.getDate() + 1); days++; } while (off(next));
+  const when = days === 1 ? "domattina" : next.toLocaleDateString("it-IT", { weekday: "long" }) + " mattina";
+  if (off(now)) msg = `${d === 0 || d === 6 ? "È il weekend" : "Oggi è festa"}: ti rispondo ${when}.`;
   else if (h >= 9 && h < 19) msg = `Sono le ${hhmm}: sono al lavoro, ti rispondo oggi.`;
-  else if (h >= 19) msg = d === 5 ? `Sono le ${hhmm}: ti rispondo lunedì mattina.` : `Sono le ${hhmm}: ti rispondo domattina.`;
+  else if (h >= 19) msg = `Sono le ${hhmm}: ti rispondo ${when}.`;
   else msg = `Sono le ${hhmm}: ti rispondo in mattinata.`;
-  el.textContent = msg;
+  if (el.textContent !== msg) el.textContent = msg;
+  };
+  write();
+  // tornando sulla scheda o riaccendendo il telefono si corregge subito
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) write(); });
+  addEventListener("pageshow", write);
 })();
 
 // coriandoli dal pulsante (piccola festa quando copi il numero o apri l'email)
@@ -235,7 +249,7 @@ if (mailBtn) {
     // la timeline resta "accesa" qualche secondo, così l'entrata del titolo si aggancia anche se i font arrivano dopo
     intro.addLabel("open", 0.05).add(reveal, 0).to({}, { duration: 3 }, 0);
   } else {
-    const OPEN = 1.65, simple = $("#ld-word"); // OPEN = il momento dell'esplosione, in secondi
+    const OPEN = 1.3, simple = $("#ld-word"); // OPEN = il momento dell'esplosione, in secondi (prima 1,65)
     loader.classList.add("loader-on");
     if (lenis) lenis.stop();
     lava = {
@@ -250,14 +264,14 @@ if (mailBtn) {
         if (ok) {
           intro
             // si addensa dal nulla
-            .to(lava, { swell: 0.0045, duration: 0.6, ease: "power2.out" }, 0)
-            .to(lava, { shake: 0.14, duration: 0.6, ease: "power2.out" }, 0)
+            .to(lava, { swell: 0.0045, duration: 0.46, ease: "power2.out" }, 0)
+            .to(lava, { shake: 0.14, duration: 0.46, ease: "power2.out" }, 0)
             // perde l'equilibrio: trema sempre di più, bolle attorno, si gonfia e si sgonfia sempre più in fretta
-            .to(lava, { shake: 1, mess: 1, duration: OPEN - 0.6, ease: "power2.in" }, 0.6)
-            .to(lava, { swell: 0.010, duration: 0.18, ease: "sine.inOut", yoyo: true, repeat: 1 }, 0.66)
-            .to(lava, { swell: 0.014, duration: 0.14, ease: "sine.inOut", yoyo: true, repeat: 1 }, 1.03)
+            .to(lava, { shake: 1, mess: 1, duration: OPEN - 0.46, ease: "power2.in" }, 0.46)
+            .to(lava, { swell: 0.010, duration: 0.14, ease: "sine.inOut", yoyo: true, repeat: 1 }, 0.5)
+            .to(lava, { swell: 0.014, duration: 0.11, ease: "sine.inOut", yoyo: true, repeat: 1 }, 0.8)
             // prende fiato...
-            .to(lava, { swell: 0.008, zoom: 0.94, duration: OPEN - 1.36, ease: "sine.inOut" }, 1.36)
+            .to(lava, { swell: 0.008, zoom: 0.94, duration: OPEN - 1.05, ease: "sine.inOut" }, 1.05)
             // ...ed esplode: le lettere si gonfiano e nello stesso istante diventano le gocce dello sfondo
             .add(() => {
               lava.boom = 0;
@@ -278,6 +292,7 @@ if (mailBtn) {
           intro
             .fromTo(simple, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0)
             .to(simple, { y: -50, opacity: 0, duration: 0.4, ease: "power2.in" }, "open")
+            .add(() => { lava.boom = 0; }, "open") // le gocce nascono anche se la parola di plasma non era pronta in tempo
             .to(loader, { yPercent: -100, duration: 0.75, ease: "expo.inOut" }, "open")
             .add(close);
         }
@@ -306,14 +321,6 @@ if (mailBtn) {
   const slime = { on: false }; // tone = colore dell'esempio al centro (punto 5b)
   const fx = window.CrickFx;
 
-  // i due "Contattami" sono di slime: in alto solo il bordo, nella prima pagina pieno. Con la musica accesa pulsano a tempo
-  if (window.CrickSlime) {
-    const beat = () => (fx ? fx.music.level : 0);
-    const cta = $(".nav-cta"), main = $(".hero-actions .btn");
-    if (cta) CrickSlime.button(cta, gsap.ticker, { beat });
-    if (main) CrickSlime.button(main, gsap.ticker, { full: true, beat });
-  }
-
   // schizzo: goccioline che saltano via da un punto. from = da che distanza partono, far = quanto lontano vanno
   const splash = (x, y, n, from, far, big) => {
     for (let i = 0; i < n; i++) {
@@ -328,7 +335,9 @@ if (mailBtn) {
   // clic col mouse: piccolo schizzo ovunque, più ricco sui tasti. Al tocco niente
   addEventListener("pointerdown", (e) => {
     if (e.pointerType !== "mouse" || e.button !== 0 || root.classList.contains("on-logo") || !e.target.closest || e.target.closest("input, textarea, select, #mia-foto")) return;
-    if (e.target.closest("a, button, summary")) splash(e.clientX, e.clientY, 9, 8, 46, 4.5); else splash(e.clientX, e.clientY, 5, 4, 26, 3);
+    const key = e.target.closest("a, button, summary");
+    if (!key && e.target.closest(".hero, .finale, .foot")) return; // qui il clic resta nello sfondo: cuore nella prima pagina, palline nei contatti
+    if (key) splash(e.clientX, e.clientY, 9, 8, 46, 4.5); else splash(e.clientX, e.clientY, 5, 4, 26, 3);
   }, { passive: true });
 
   const titleFont = document.fonts ? document.fonts.load('800 64px "Bricolage Grotesque"') : Promise.resolve();
@@ -339,7 +348,7 @@ if (mailBtn) {
     lines.forEach((l) => l.setAttribute("aria-hidden", "true"));
     const splits = lines.map((l) => SplitText.create(l, { type: "words,chars", wordsClass: "word", charsClass: "char", aria: "none" }));
     // se i font arrivano tardi (visite successive, senza caricamento) l'entrata parte da adesso, non nel passato
-    const t0 = Math.max(intro.labels.open + 0.35, intro.time() + 0.05);
+    const t0 = Math.max(intro.labels.open + 0.2, intro.time() + 0.05);
 
     // riga 1: le parole cadono dall'alto e rimbalzano
     intro.from(splits[0].words, {
@@ -361,10 +370,10 @@ if (mailBtn) {
       ].map(([font, ink]) => ["tutti", font, ink]), gsap.ticker, { hold: 0.7, melt: 0.65 });
       if (!melts) fx.cycle(lines[1], [["'Fraunces', serif", 800], ["'T Pacifico'", 400], ["'T Courier Prime'", 700], ["'T UnifrakturCook'", 700], ["'Italiana', serif", 400], ["'T Pixelify Sans'", 700],
         ["'T Shrikhand'", 400], ["'T Monoton'", 400], ["'T Caveat Brush'", 400], ["'T Limelight'", 400], ["'Young Serif', serif", 400]], gsap.ticker);
-      if (finePointer) fx.fat(h1, [...splits[0].chars, ...splits[2].chars], gsap.ticker, { wave: false });
+      if (fx) fx.fat(h1, [...splits[0].chars, ...splits[2].chars], gsap.ticker, { wave: false });
     }, t0 + 1.5);
-    intro.from(".hero-foot > *", { y: 30, opacity: 0, duration: 0.9, ease: "expo.out", stagger: 0.12 }, t0 + 1.1);
-    intro.from(".hero-scroll", { opacity: 0, duration: 0.6 }, t0 + 1.4);
+    intro.from(".hero-foot > *", { y: 30, opacity: 0, duration: 0.9, ease: "expo.out", stagger: 0.09 }, t0 + 0.45); // testo e tasti arrivano insieme al titolo, non dopo
+    intro.from(".hero-scroll", { opacity: 0, duration: 0.6 }, t0 + 0.9);
   });
 
   /* ---------- 2. Slime: gocce lucide che si toccano, si fondono e si staccano ----------
@@ -401,22 +410,20 @@ if (mailBtn) {
       ? [[.88, .47, .062], [.10, .13, .070], [.52, .05, .046], [.90, .17, .080], [.70, .30, .050], [.12, .38, .056], [.40, .22, .040], [.93, .70, .054], [.07, .64, .046], [.80, .89, .060]]
       : [[.50, .845, .034], [.09, .20, .070], [.22, .07, .040], [.91, .26, .078], [.79, .09, .046], [.05, .50, .050], [.30, .85, .030], [.95, .60, .056], [.08, .76, .060], [.71, .84, .040]];
     const FAR = -3; // fuori dallo schermo: la goccia non si vede
-    // un clic sullo sfondo e la bolla del mouse cambia forma, come gelatina: cuore, gatto, fiore, stella, poi torna tonda.
-    // Ogni sagoma è un raggio per direzione (0 = destra, PI/2 = giù)
-    const heart = Array.from({ length: 400 }, (_, i) => {
-      const a = i / 400 * Math.PI * 2, x = 16 * Math.sin(a) ** 3, y = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
-      return [Math.atan2(y, x), Math.hypot(x, y)];
-    });
-    const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); // angolo tra due direzioni
-    const ear = (a, at) => 0.42 * Math.max(0, 1 - turn(a, at) / 0.42); // triangolo
-    const SHAPES = [
-      (a) => heart.reduce((m, h) => (turn(h[0], a) < turn(m[0], a) ? h : m))[1],
-      (a) => 1 + 0.1 * Math.cos(2 * a) + ear(a, -0.86) + ear(a, Math.PI + 0.86),
-      (a) => 0.72 + 0.5 * Math.sqrt(Math.abs(Math.cos(2.5 * (a + Math.PI / 2)))),
-      (a) => 1 + 0.25 * Math.cos(5 * (a + Math.PI / 2)) + 0.06 * Math.cos(10 * (a + Math.PI / 2)),
-    ].map((s) => CrickSlime.waves(s));
-    const ROUND = SHAPES[0].map(() => 0), form = Float32Array.from(ROUND), formV = Float32Array.from(ROUND), shape = Float32Array.from(ROUND);
-    let turnNo = -1, left = 0, size = 1, sizeV = 0; // left = secondi prima di tornare tonda
+    // la bolla del mouse: al primo clic diventa un cuore che batte, al secondo e al terzo cresce, al quarto fa pop:
+    // escono cuoricini e goccine, che poi rientrano e tornano una bolla. Poi si ricomincia.
+    // Il cuore = due cerchi uniti a una punta tonda, descritto col raggio in ogni direzione (0 = destra, PI/2 = giù)
+    const heart = (a) => {
+      const c = Math.abs(Math.cos(a)), d = Math.sin(a);
+      for (let r = 1.3; r > 0; r -= 0.008) for (let k = 0; k <= 1; k += 0.05) if (Math.hypot(c * r - 0.46 * (1 - k), d * r + 0.17 - 0.82 * k) < 0.57 - 0.24 * k + 0.1 * Math.sin(Math.PI * k)) return r; // il seno gonfia i fianchi: niente lati dritti
+      return 0.1;
+    };
+    const HEART = CrickSlime.waves(heart).map((v, j) => v * Math.exp(-((((j >> 1) + 1) / 11) ** 2))); // via le increspature fini: bordo liscio
+    const ROUND = HEART.map(() => 0), form = Float32Array.from(ROUND), formV = Float32Array.from(ROUND), shape = Float32Array.from(ROUND);
+    const POP = 0.75; // secondi dal clic allo scoppio
+    const NEXT = { round: "heart", heart: "big", big: "huge", huge: "broken" }, WIDE = { heart: 1.2, big: 1.42, huge: 1.64, broken: 1.95 };
+    let mood = "round", since = 0, size = 1, sizeV = 0, shake = 0; // shake = tremolio prima dello scoppio
+    let clear = 0, room = 1.2; // quanto le gocce vicine si fanno da parte, e per un cuore grande quanto
     blobs.forEach((b) => { b.r = b.r0 || b.at[0][4]; b.c = [...b.c0]; b.tone = [...b.c0]; b.x = b.y = FAR; });
 
     const mouse = { x: 0.72, y: 0.35 };
@@ -425,13 +432,162 @@ if (mailBtn) {
       mouse.x = (e.clientX - r.left) / r.width; mouse.y = (e.clientY - r.top) / r.height;
     };
     hero.addEventListener("pointermove", setMouse);
+    // manina quando la freccia è sulla bolla: si guarda a ogni fotogramma, perché è la bolla a raggiungere il mouse
+    let onHero = false, hand = false;
+    hero.addEventListener("pointermove", (e) => { onHero = e.pointerType === "mouse"; }, { passive: true });
+    hero.addEventListener("pointerleave", () => { onHero = false; });
+    const showHand = (b) => {
+      const kx = Math.sqrt(view.clientWidth / view.clientHeight);
+      const on = onHero && mood !== "broken" && b.x !== FAR && Math.hypot((mouse.x - b.x) * kx, (mouse.y - b.y) / kx) < b.r * 1.05;
+      if (on !== hand) { hand = on; root.classList.toggle("on-ball", on); }
+    };
+    const nextMood = () => {
+      if (mood === "broken") return; // si sta ancora riformando
+      mood = NEXT[mood]; since = 0;
+      if (mood !== "broken") sizeV = -1.1; // si stringe un attimo, poi prende la forma o cresce
+    };
+    let finger = false; // il dito è partito proprio da sopra la bolla
     hero.addEventListener("pointerdown", (e) => {
       setMouse(e);
-      if (e.pointerType !== "mouse" || e.button !== 0 || e.target.closest("a, button")) return; // al tocco nessun effetto di clic
-      turnNo = (turnNo + 1) % SHAPES.length; left = 5; sizeV = -1.1; // si stringe un attimo, poi prende la forma
+      const key = e.target.closest("a, button");
+      if (e.pointerType === "mouse") { if (e.button === 0 && !key) nextMood(); return; }
+      const f = blobs[0], kx = Math.sqrt(view.clientWidth / view.clientHeight);
+      finger = !key && f.x !== FAR && Math.hypot((mouse.x - f.x) * kx, (mouse.y - f.y) / kx) < Math.max(f.r * 1.15, 0.05);
     });
+    // telefono: la bolla raggiunge il dito; toccandola diventa cuore, come sul computer. Altrove il tocco non fa niente (il clic arriva solo se non si sta scorrendo)
+    hero.addEventListener("click", () => { if (finger) nextMood(); finger = false; });
     const { clamp } = gsap.utils, ramp = (v) => { const q = clamp(0, 1, v); return q * q * (3 - 2 * q); };
-    const opt = { pixels: small ? 5e5 : 9e5, dim: 1, shape: finePointer ? shape : null, calm: 0, logo: new Float32Array(LOGOS.length * 3), word: lava };
+    // gocce di scorta: si accendono solo quando si clicca una pallina e si divide in tre (due per ogni divisione)
+    const bits = Array.from({ length: small ? 8 : 12 }, () => ({ x: FAR, y: FAR, r: 0.002, c: [...ORANGE], off: true, ball: null }));
+    /* oggetto dietro gli esempi: tutte le gocce si raccolgono in uno solo, grande e in 3D, del colore dell'attività al centro.
+       Modelli in slime.js (MODELS), nello stesso ordine delle foto: pizza, dente, maglietta, bilanciere, calice; 5 = elmetto da cantiere (dietro al lavoro vero, più sotto) */
+    const SITE = 5, SITE_BLUE = [108, 123, 217];
+    // per ognuno: grandezza (1 = altezza dello schermo), quanto è girato di lato, in avanti e sul piano (radianti), quanto sta più in basso, quanto dondola
+    const POSE = small
+      ? [[0.56, 0.08, -0.35, -0.90, 0, 0.7], [0.68, 0.45, 0.30, 0.06, 0, 1], [0.62, -0.14, 0.22, 0.03, -0.085, 0.6], [0.66, 0.72, 0.12, 1.00, 0, 0.7], [0.63, 0.20, 0.42, 0.06, -0.055, 1], [0.42, -0.50, 0.30, 0.12, 0, 0.6]]
+      : [[0.90, 0.14, -0.38, 0, 0, 0.8], [1.02, 0.45, 0.30, 0.06, 0, 1], [1.03, -0.16, 0.20, 0.03, -0.03, 0.6], [0.98, 0.62, 0.20, 0.44, 0, 0.7], [0.95, 0.20, 0.42, 0.08, -0.03, 1], [0.80, -0.50, 0.30, 0.12, 0, 0.6]];
+    // sides = definizione minima e massima degli oggetti, sharp = pixel dello sfondo se la scheda grafica è veloce (la misura slime.js)
+    const icons = { side: small ? 256 : 480, sides: small ? [256, 640] : [448, 1088], sharp: small ? 9e5 : 2.1e6, at: new Float32Array(4), morph: new Float32Array(3), spinA: new Float32Array(9), spinB: new Float32Array(9), act: new Float32Array(2), tint: new Float32Array(3), tint2: new Float32Array(3), jelly: 0, melt: 1, ready: false };
+    const spin = (out, y, x, z) => {
+      const a = Math.cos(y), b = Math.sin(y), c = Math.cos(x), d = Math.sin(x), e = Math.cos(z), f = Math.sin(z);
+      out.set([e * a - f * d * b, -f * c, e * b + f * d * a, f * a + e * d * b, e * c, f * b - e * d * a, -c * b, d, c * a]);
+    };
+    const BORN = 3, GONE = 2.4, shows = $("#esempi"), words = $(".real > div"); // secondi per nascere dalle gocce, per tornare gocce
+    const silk = (v) => { const q = clamp(0, 1, v); return q * q * q * (q * (6 * q - 15) + 10); }; // parte e arriva ancora più piano di ramp
+    const follow = (aim, sum) => aim >= 1 ? 1 / BORN : aim <= 0 ? -1 / GONE : clamp(-1 / GONE, 1 / BORN, (aim - sum) * 2); // a che velocità formarsi o sciogliersi
+    // sum = quanto le gocce si sono unite: 0 sparse sullo schermo, a metà una palla di gelatina, 1 l'oggetto finito. Va avanti e indietro a tempo, sulla stessa strada
+    // pos = quale oggetto si vede (0 pizza ... 5 elmetto; 0,5 = a metà tra pizza e dente), rush = a che velocità cambia, near = il più vicino
+    // x, v = di quanto è spostata dal centro e a che velocità; ux, uy, size = centro e grandezza
+    const turn = { pos: 0, rush: 0, near: 0, sum: 0, pace: 0, on: false, x: 0, v: 0, ux: 0, uy: 0, size: 0 };
+    // colori degli oggetti: rosso, azzurro, rosato, giallo, verde e blu, ma morbidi, della stessa famiglia delle gocce della prima pagina
+    const SOFT = [[214, 98, 72], [104, 160, 196], [226, 150, 166], [220, 186, 104], [136, 168, 124], SITE_BLUE], hue = (n) => SOFT[n];
+    const moveIcons = (t, dt, into, thump) => {
+      const w = view.clientWidth, h = view.clientHeight, px = Math.sqrt(w * h), able = icons.ready && slime.spot;
+      const list = shows.getBoundingClientRect(), text = words.getBoundingClientRect(), end = list.bottom / h, mid = (text.top + text.bottom) / 2 / h; // dove finiscono gli esempi, e a che altezza sono le parole del lavoro vero
+      // l'oggetto di questo punto della pagina: cambia insieme alle foto e finisce prima di loro, così quando la foto arriva al centro lui è già pronto
+      const slide = able ? slime.at() : 0, whole = Math.min(SITE - 2, Math.floor(slide));
+      const goal = end < 0.94 ? SITE - 1 + clamp(0, 1, (0.94 - end) / 0.34) : whole + clamp(0, 1, (slide - whole - 0.14) / 0.56);
+      // aim = quanto deve essere formato qui: l'elmetto si scioglie man mano che le sue parole escono in alto. Lo segue con calma, mai a scatti
+      const aim = able && into > (turn.on ? 0.86 : 0.8) ? clamp(0, 1, (mid - 0.08) / 0.36) : 0;
+      turn.on = aim > 0.02;
+      const step = Math.min(50, dt) / 1000;
+      turn.pace += (follow(aim, turn.sum) - turn.pace) * (1 - Math.exp(-step * 5)); // se si cambia idea a metà, rallenta e torna indietro: mai uno scatto
+      turn.sum = clamp(0, 1, turn.sum + turn.pace * step);
+      if (turn.sum < 0.15) { turn.pos = goal; turn.rush = 0; } // ancora solo gocce: può nascere direttamente quello giusto
+      // segue le foto con una molla morbida e una velocità massima: pronto in tempo, ma mai uno scatto
+      const slow = Math.min(0.05, dt / 1000) / 3;
+      for (let i = 0; i < 3; i++) { turn.rush += ((goal - turn.pos) * 100 - turn.rush * 20) * slow; turn.rush = clamp(-2.2, 2.2, turn.rush); turn.pos = clamp(0, SITE, turn.pos + turn.rush * slow); }
+      turn.near = Math.round(turn.pos);
+      if (turn.sum <= 0) { turn.pace = Math.max(0, turn.pace); turn.x = turn.v = 0; icons.at.fill(0); return; }
+      if (turn.sum >= 1) turn.pace = Math.min(0, turn.pace);
+      const from = Math.min(SITE - 1, Math.floor(turn.pos)), to = from + 1;
+      // va dietro alla foto come gelatina tirata da un elastico: resta indietro, si piega e poi si riassesta
+      const [off, y] = slime.spot(), s = Math.min(0.05, dt / 1000) / 3;
+      for (let i = 0; i < 3; i++) { turn.v += ((off / px * 0.45 - turn.x) * 38 - turn.v * 9) * s; turn.x += turn.v * s; }
+      const k = ramp(turn.pos - from), hump = Math.sin(Math.PI * k), pose = (j) => POSE[from][j] + (POSE[to][j] - POSE[from][j]) * k;
+      // casa di ognuno: gli esempi al centro dello schermo, l'elmetto bloccato dietro alle sue parole (si muove solo insieme a loro)
+      const s1 = to === SITE ? k : 0, melt = 1 - silk((turn.sum - 0.46) / 0.54);
+      const homeX = w / 2 + ((small ? w * 0.6 : text.left + text.width * 0.52) - w / 2) * s1, above = Math.max(0, list.top / h);
+      // solo risalendo alla prima pagina scende con gli esempi, così non copre il titolo; vicino al bordo rallenta, e si vede dividersi
+      const away = above > 0.2 ? 0.2 + 0.35 * (above - 0.2) + 0.065 * (1 - Math.exp(-(above - 0.2) / 0.1)) : above, homeY = (y + away * h) * (1 - s1) + mid * h * s1, sway = 0.012 - 0.008 * s1;
+      const x = homeX / px + turn.x * (1 - s1) + sway * Math.sin(t * 0.55), top = (homeY + pose(4) * h) / px + sway * Math.sin(t * 0.72 + 1);
+      turn.ux = x; turn.uy = top; turn.size = h / px * pose(0) * (1 - 0.05 * hump + 0.018 * Math.sin(t * 1.1)) * thump;
+      icons.at.set([x, top, turn.size * silk((turn.sum - 0.35) / 0.27), clamp(-0.14, 0.14, turn.v * 0.16)]);
+      icons.morph.set([from, to, k]); icons.melt = melt; icons.clear = to === SITE ? clamp(0, 1, k * 2 - 1) : 0; // clear = l'elmetto lascia vedere la parete dietro
+      icons.jelly = 0.003 + 0.010 * Math.max(hump, melt) + Math.min(0.008, Math.abs(turn.v) * 0.016);
+      // gira piano su se stesso; mentre cambia forma i due oggetti girano appena nello stesso verso, così il passaggio sembra una cosa sola
+      const yaw = 0.30 * Math.sin(t * 0.5) + clamp(-0.4, 0.4, turn.v * 0.5), nod = 0.09 * Math.sin(t * 0.67 + 1), roll = 0.05 * Math.sin(t * 0.43 + 2);
+      [[icons.spinA, POSE[from], k * 0.7], [icons.spinB, POSE[to], (k - 1) * 0.7]].forEach(([m, q, more]) => spin(m, q[1] + yaw * q[5] + more, q[2] + nod, q[3] + roll));
+      icons.act.set([0.24 + 0.10 * Math.sin(t * 0.9), 0.09 * Math.sin(t * 1.7) + clamp(-0.25, 0.25, turn.v * 0.3)]); // la fetta va e viene, il vino oscilla
+      const a = hue(from), b = hue(to);
+      for (let j = 0; j < 3; j++) { icons.tint[j] = a[j] / 255; icons.tint2[j] = b[j] / 255; } // il colore nuovo sale dal basso come un liquido: niente grigi in mezzo
+    };
+    const loose = () => 1 - ramp((turn.sum - 0.5) / 0.16); // quanto si vedono le gocce: dentro l'oggetto finito non servono più
+    // una goccia si stacca o rientra: ognuna esce dalla palla dalla parte della sua casa, un attimo dopo la precedente
+    const gather = (b, i) => {
+      const pull = silk((turn.sum - i * 0.022) / 0.5); b.pull = pull; b.a = loose();
+      if (pull <= 0) return;
+      const kx = Math.sqrt(view.clientWidth / view.clientHeight), dx = b.x * kx - turn.ux, dy = b.y / kx - turn.uy, far = Math.hypot(dx, dy) + 0.1, seat = turn.size * 0.23 / far;
+      b.x += (turn.ux + dx * seat - b.x * kx) / kx * pull; b.y += (turn.uy + dy * seat - b.y / kx) * kx * pull;
+      b.r += (turn.size * 0.17 - b.r) * pull;
+    };
+    /* "Crick" di gelatina dietro a "Ciao, sono Cristian.": la stessa parola del caricamento. Alcune gocce ci entrano e diventano le lettere,
+       alcune restano bollicine lì attorno, le altre continuano a girare. È bloccata dietro al titolo: si forma e si scioglie man mano che si scorre */
+    const plasma = lava || { text: "Crick", font: "italic 400 $ 'Instrument Serif'", size: (w, h) => Math.min(w * 0.42, h * 0.46), on: 0, swell: -0.05, shake: 0, zoom: 1 };
+    const hello = $("#chi-sono .about-text"), sign = { sum: 0, pace: 0, sink: false }; // sink = si sta sciogliendo verso l'alto (altra strada rispetto a quando nasce)
+    const moveSign = (t, dt) => {
+      if (!plasma.len || (lava && lava.live !== false)) return;
+      const w = view.clientWidth, h = view.clientHeight, px = Math.sqrt(w * h), r = hello.getBoundingClientRect(), at = (r.top + r.bottom) / 2 / h, step = Math.min(50, dt) / 1000;
+      const aim = Math.min(clamp(0, 1, (1.02 - at) / 0.3), clamp(0, 1, (at + 0.02) / 0.46)); // il testo sale dal basso: si forma; esce in alto: si scioglie
+      if (sign.sum >= 1) sign.sink = at < 0.5; else if (sign.sum <= 0) sign.sink = at < 0.2;
+      const want = follow(aim, sign.sum); // scendendo si scioglie con molta calma; nei contatti si sbriga, per lasciare il posto ai loghi
+      sign.pace += (want * (born > 0 ? 1.8 : sign.sink && want < 0 ? 0.5 : 1.3) - sign.pace) * (1 - Math.exp(-step * 5));
+      sign.sum = clamp(0, 1, sign.sum + sign.pace * step);
+      if (sign.sum <= 0 || sign.sum >= 1) sign.pace = 0;
+      if (sign.sum <= 0) { plasma.on = 0; return; }
+      const s = sign.sum, wide = Math.min(w * (small ? 0.94 : 0.52), h * 1.2) / px, up = silk((s - 0.4) / 0.6), q = 1 - s;
+      const cx = small ? w / 2 : Math.min(Math.max(r.left + r.width / 2, r.left + wide * px * 0.5 - 36), w - wide * px * 0.54), cy = at * h, kx = Math.sqrt(w / h);
+      plasma.cx = cx; plasma.cy = cy; plasma.zoom = wide / plasma.len; plasma.per = plasma.zoom / wide;
+      if (sign.sink) {
+        // si scioglie: prima le lettere si gonfiano e si appiccicano, poi colano verso il basso, infine si ritirano in cinque goccioloni che si staccano
+        const fat = silk(q / 0.42);
+        plasma.on = q < 0.8 ? 1 : 0; plasma.glow = 0.5 * (1 - silk(q / 0.75));
+        plasma.swell = 0.003 + 0.017 * fat; plasma.shake = 0.16 + 0.34 * fat; plasma.drip = 0.10 / plasma.per * silk(q / 0.55);
+        plasma.grow = 0.48 - 0.6 * silk((q - 0.22) / 0.5);
+      } else {
+        plasma.on = s > 0.4 ? 1 : 0; plasma.glow = 0.5 * up; plasma.drip = 0;
+        plasma.grow = -0.12 + 0.6 * up; // le lettere si allargano da dentro le gocce: prima non c'è nessuna scritta
+        plasma.swell = -0.008 + 0.011 * up; plasma.shake = 0.16 + 0.3 * (1 - up);
+      }
+      const boom = fx ? fx.music.level : 0; // con la musica accesa batte a tempo come le gocce: si ingrandisce, si gonfia e si accende
+      plasma.zoom *= 1 + 0.035 * boom; plasma.swell += 0.005 * boom; plasma.glow += 0.3 * boom * up;
+      const ripe =Math.sin(Math.PI * clamp(0, 1, (q - 0.15) / 0.75)), fall = silk((q - 0.15) / 0.5); // goccioloni: quanto sono gonfi, quanto sono colati
+      blobs.forEach((b, i) => {
+        if (b.follow) return;
+        const pull = sign.sink ? 1 - silk((q - 0.42 - (i * 5 % 9) * 0.02) / 0.42) : silk((s - i * 0.02) / 0.55), X = cx / px, Y = Math.max(cy, -0.12 * h) / px; // se il testo è già uscito, le gocce aspettano appena sopra lo schermo e scendono con calma
+        let x = b.x * kx, y = b.y / kx;
+        if (i % 2 && sign.sink) { // esce dalle lettere: gocciolone che si gonfia, cola e poi scivola via, uno alla volta
+          x += (X + ((i >> 1) / 4 - 0.5) * wide * 0.8 - x) * pull; y += (Y + wide * (0.05 + 0.03 * Math.sin(i * 2.4)) * fall - y) * pull;
+          b.r += (0.055 + 0.03 * ripe - b.r) * pull; b.a = Math.min(b.a, ramp((q - 0.14) / 0.3));
+        } else if (i % 2) { // entra nelle lettere
+          x += (X + ((i >> 1) / 4 - 0.5) * wide * 0.8 - x) * pull; y += (Y - y) * pull;
+          b.r += (0.06 - b.r) * pull; b.a = Math.min(b.a, 1 - ramp((s - 0.6) / 0.32));
+        } else if (i % 4 === 2) { // bollicina lì attorno
+          const a = t * 0.12 + i * 1.05; x += (X + Math.cos(a) * wide * 0.66 - x) * pull; y += (Y + Math.sin(a) * wide * 0.46 - y) * pull; // giro largo: non copre le lettere
+          b.r += (0.026 + 0.004 * i - b.r) * pull;
+        } else { // le altre si scansano, così le lettere si leggono
+          const dx = x - X, dy = (y - Y) * 1.6, far = Math.hypot(dx, dy) || 1e-4, push = Math.max(0, wide * 0.55 + b.r * 1.5 - far) * pull / far;
+          x += dx * push; y += dy * push / 1.6;
+        }
+        b.x = x / kx; b.y = y * kx;
+      });
+    };
+    let rolled = false; // si ascolta lo scorrimento invece di chiedere la posizione a ogni fotogramma: chiederla obbliga il browser a rifare i conti
+    addEventListener("scroll", () => { rolled = true; }, { passive: true });
+    if (lenis) lenis.on("scroll", () => { rolled = true; }); // Lenis avvisa nello stesso fotogramma: niente ritardo sull'elmetto
+    const opt = { pixels: small ? 5e5 : 9e5, dim: 1, icons, shape, calm: 0, logo: new Float32Array((LOGOS.length + bits.length) * 3), word: plasma,
+      // mentre si scorre, elmetto e scritta si disegnano a ogni fotogramma: così restano attaccati alle parole
+      lock: () => { const moved = rolled; rolled = false; return moved && (sign.sum > 0 || (turn.sum > 0 && turn.pos > SITE - 1)); } };
 
     /* loghi che nuotano: ognuno gira attorno al suo posto, si scansa dagli altri e resta dentro lo schermo.
        Misure in "lati": 1 = radice di (larghezza x altezza), come le grandezze delle gocce */
@@ -440,7 +596,9 @@ if (mailBtn) {
     let born = 0, pairs = [], rest = 0.2; // pairs = i due (o quattro) che si stanno cercando per fondersi: [grande, piccolo, secondi che restano]
     const mateOf = (o) => { const p = pairs.find((q) => q[0] === o || q[1] === o); return p ? (p[0] === o ? p[1] : p[0]) : null; };
     const finale = $("#finale-line");
-    const balls = LOGOS.map(([hx, hy, r]) => ({ hx, hy, r, R: r, x: null, y: 0, vx: 0, vy: 0, size: 1, grow: 0, wait: 0, spin: 0, over: false, into: null, m: 0, away: false, d: 0, D: 1, sp: 0, ox: 0, oy: 0, stay: 0, free: 0, soft: 1 }));
+    // of = pallina da cui si è staccato questo pezzetto, bits = quanti pezzetti ha in giro, back = secondi prima di tornare
+    const newBall = ([hx, hy, r]) => ({ hx, hy, r, r0: r, R: r, x: null, y: 0, vx: 0, vy: 0, size: 1, grow: 0, spin: 0, over: false, into: null, m: 0, away: false, d: 0, D: 1, sp: 0, ox: 0, oy: 0, stay: 0, free: 0, soft: 1, of: null, bits: 0, back: 0, blob: null, done: false });
+    let balls = LOGOS.map(newBall);
     const moveLogos = (t, s) => {
       const w = view.clientWidth, h = view.clientHeight;
       side.x = Math.sqrt(w / h); side.y = 1 / side.x; side.px = Math.sqrt(w * h);
@@ -449,13 +607,20 @@ if (mailBtn) {
         const v = view.getBoundingClientRect(), f = finale.getBoundingClientRect(), half = Math.min(f.width / 2, f.height * 3.1), mid = f.left + f.width / 2 - v.left;
         keep = { l: (mid - half) / side.px, r: (mid + half) / side.px, t: (f.top - v.top) / side.px, b: (f.bottom - v.top + 60) / side.px };
       }
+      if (born < 0.1) balls.forEach((o) => { if (o.of) o.done = true; o.r = o.r0; o.bits = 0; }); // fuori dai contatti tornano tutte intere
+      if (balls.some((o) => o.done)) {
+        balls.forEach((o) => { if (o.done) o.blob.ball = null; });
+        pairs = pairs.filter((p) => !p[1].done); balls = balls.filter((o) => !o.done);
+      }
+      // i pezzetti di un clic, dopo un po', tornano uno alla volta dalla loro pallina
+      balls.forEach((o) => { if (o.of && !o.into && (o.back -= s) <= 0 && !o.of.into && !mateOf(o) && !mateOf(o.of) && !balls.some((q) => q.of === o.of && q.into)) pairs.push([o.of, o, 8]); });
       // fusioni: ogni tanto i due più vicini si cercano, si toccano e diventano un logo solo, più grande. Dopo un po' si ridividono
       balls.forEach((o) => { o.free = Math.max(0, o.free - s); o.R = Math.sqrt(balls.reduce((v, q) => v + (q.into === o ? q.r * q.r * q.m : 0), o.r * o.r)); });
       const parts = (o) => balls.filter((q) => q.into === o).length + 1;
-      if (born >= BIRTH && pairs.length < PAIRS && (rest -= s) <= 0) {
+      if (born >= BIRTH && pairs.filter((p) => !p[1].of).length < PAIRS && (rest -= s) <= 0) {
         let best = 1e9, found = null;
         balls.forEach((a) => balls.forEach((b) => {
-          if (a === b || a.r < b.r || a.into || b.into || a.wait > 0 || b.wait > 0 || a.free > 0 || b.free > 0 || parts(b) > 1 || parts(a) > 2 || mateOf(a) || mateOf(b)) return;
+          if (a === b || a.r < b.r || a.into || b.into || a.of || b.of || a.bits || b.bits || a.free > 0 || b.free > 0 || parts(b) > 1 || parts(a) > 2 || mateOf(a) || mateOf(b)) return;
           const d = Math.hypot(a.x - b.x, a.y - b.y) + 0.12 * (parts(a) - 1); if (d < best) { best = d; found = [a, b, 6]; } // meglio due singoli: così succede in più punti
         }));
         if (found) pairs.push(found);
@@ -471,11 +636,13 @@ if (mailBtn) {
         return false;
       });
       balls.forEach((o, i) => {
-        const hx = o.hx * side.x, hy = o.hy * side.y;
+        const hx = o.of ? o.of.x : o.hx * side.x, hy = o.of ? o.of.y : o.hy * side.y; // la casa di un pezzetto è la sua pallina
+        o.spin *= Math.exp(-2.6 * s);
         if (o.x === null || born < 0.1) { o.x = hx; o.y = hy; o.vx = o.vy = 0; o.into = null; o.m = 0; pairs = []; rest = 0.2; }
         if (o.into) { // dentro un altro: d = distanza tra i centri, D = distanza a cui si toccano, m = quanto è assorbito (0-1)
           const a = o.into;
-          if (!o.away && o.d <= 0 && (a.stay -= s) <= 0 && a.wait <= 0) { // è ora di uscire, dalla parte di casa sua
+          if (o.of && !o.away && o.d <= 0) { a.r = Math.hypot(a.r, o.r); a.bits--; o.done = true; if (!a.bits) { a.r = a.r0; a.free = 3; } return; } // pezzetto rientrato: la pallina è di nuovo intera
+          if (!o.of && !a.bits && !o.away && o.d <= 0 && (a.stay -= s) <= 0) { // è ora di uscire, dalla parte di casa sua
             o.D = Math.sqrt(Math.max(a.r * a.r, a.R * a.R - o.r * o.r)) + o.r;
             // prova 16 direzioni e sceglie quella con più spazio libero (a parità, verso casa): così nessuno la frena
             const w = Math.atan2(hy - a.y, hx - a.x); let top = -1e9;
@@ -494,14 +661,14 @@ if (mailBtn) {
           o.m = 1 - ramp(o.d / o.D); o.size = Math.sqrt(1 - o.m); o.grow = 0;
           o.x = a.x + o.ox * o.d; o.y = a.y + o.oy * o.d;
           const go = o.d > 0 ? o.sp : 0; o.vx = a.vx + o.ox * go; o.vy = a.vy + o.oy * go;
-          if (o.away && o.d >= o.D * 1.6) { o.into = null; o.free = 2.2; o.soft = 0; o.size = 1; }
+          if (o.away && o.d >= o.D * 1.6) { o.into = null; o.free = 2.2; o.soft = o.of ? 0.5 : 0; o.size = 1; }
           return;
         }
         const mate = mateOf(o);
         const a = t * (0.3 + 0.04 * (i % 4)) * (i % 2 ? 1 : -1) + i * 2.1 + 1.2 * Math.sin(t * 0.21 + i);
         const hd = Math.hypot(hx - o.x, hy - o.y) || 1e-4, home = mate ? 0 : Math.min(hd, 0.3) / hd * 0.25; // a casa ci torna senza fretta
         let ax = (hx - o.x) * home + Math.cos(a) * 0.06, ay = (hy - o.y) * home + Math.sin(a) * 0.06;
-        if (mate) { const dx = mate.x - o.x, dy = mate.y - o.y, d = Math.hypot(dx, dy) || 1e-4; ax += (dx / d * 0.05 - o.vx) * 2; ay += (dy / d * 0.05 - o.vy) * 2; } // si avvicinano a velocità costante
+        if (mate) { const dx = mate.x - o.x, dy = mate.y - o.y, d = Math.hypot(dx, dy) || 1e-4, v = o.of ? 0.1 : 0.05; ax += (dx / d * v - o.vx) * 2; ay += (dy / d * v - o.vy) * 2; } // si avvicinano a velocità costante
         balls.forEach((q) => {
           if (q === o || q === mate || q.x === null || q.into) return;
           const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy) || 1e-4, gap = (o.R + q.R) * 1.6 - d;
@@ -517,18 +684,15 @@ if (mailBtn) {
         ax += 14 * (Math.max(0, m - o.x) - Math.max(0, o.x - side.x + m)); ay += 14 * (Math.max(0, m - o.y) - Math.max(0, o.y - side.y + m));
         // appena staccato continua per inerzia: le altre spinte tornano un po' alla volta, in 3 secondi
         o.soft = Math.min(1, o.soft + s / 3); const ease = ramp(o.soft); ax *= ease; ay *= ease;
-        const slow = Math.exp(-0.9 * s * Math.max(0.25, ease));
+        const slow = Math.exp((o.of ? -1.8 : -0.9) * s * Math.max(0.25, ease));
         o.vx = (o.vx + ax * s) * slow; o.vy = (o.vy + ay * s) * slow; o.x += o.vx * s; o.y += o.vy * s;
-        o.spin *= Math.exp(-2.6 * s);
-        // scoppiato: aspetta un attimo, poi ricresce da una gocciolina
-        if (o.wait > 0) { o.wait -= s; o.size = o.grow = 0; if (o.wait <= 0) o.spin = -Math.PI * 2; return; }
         o.grow += (((o.over ? 1.1 : 1) - o.size) * 60 - o.grow * 13) * s; o.size += o.grow * s;
       });
     };
     const logoAt = (e) => {
       if (born < BIRTH - 0.6) return null;
       const r = view.getBoundingClientRect(), x = (e.clientX - r.left) / side.px, y = (e.clientY - r.top) / side.px;
-      return balls.find((o) => o.wait <= 0 && !o.into && Math.hypot(o.x - x, o.y - y) < Math.max(o.R * 1.1, 24 / side.px)) || null;
+      return balls.find((o) => !o.into && Math.hypot(o.x - x, o.y - y) < Math.max(o.R * 1.1, 24 / side.px)) || null;
     };
     const blocked = (e) => e.target.closest && e.target.closest("a, button, summary");
     addEventListener("pointermove", (e) => {
@@ -537,27 +701,72 @@ if (mailBtn) {
       balls.forEach((o) => { o.over = o === hit; });
       root.classList.toggle("on-logo", !!hit);
     }, { passive: true });
-    // clic (o tocco) su un logo: scoppia in goccioline, spinge via i vicini e poi ricresce facendo una capriola
+    /* clic (o tocco) su un logo: si divide in tre palline piccole, dentro lo stesso slime dello sfondo.
+       La gelatina non si crea né sparisce: tre pezzi con la stessa area di prima, che si allungano, si staccano e dopo un po' rientrano.
+       Se era già una fusione, escono per primi i loghi che ha dentro */
+    const split = (o) => {
+      const inside = balls.filter((q) => q.into === o), need = Math.max(0, 2 - inside.length), spare = bits.filter((b) => !b.ball).slice(0, need);
+      if (o.of || o.bits || spare.length < need) return false;
+      o.r /= Math.sqrt(need + 1); o.bits = need;
+      const fresh = spare.map((b) => {
+        const q = newBall([0, 0, o.r]);
+        q.x = o.x; q.y = o.y; q.of = q.into = o; q.m = 1; q.size = 0; q.back = 3 + 1.5 * Math.random(); q.blob = b; b.ball = q; balls.push(q);
+        return q;
+      });
+      // i tre pezzi vanno a 120 gradi l'uno dall'altro, girati verso dove c'è più posto
+      let top = -1e9, g = 0;
+      for (let k = 0; k < 12; k++) {
+        const w = k * Math.PI / 18; let free = 1;
+        for (let j = 0; j < 3; j++) {
+          const x = o.x + Math.cos(w + j * Math.PI * 2 / 3) * o.R * 2, y = o.y + Math.sin(w + j * Math.PI * 2 / 3) * o.R * 2;
+          free = Math.min(free, x - o.r, side.x - x - o.r, y - o.r, side.y - y - o.r);
+          balls.forEach((q) => { if (q !== o && q.into !== o) free = Math.min(free, Math.hypot(x - q.x, y - q.y) - o.r - q.R); });
+        }
+        if (free > top) { top = free; g = w; }
+      }
+      [...inside, ...fresh].forEach((q, i) => {
+        if (q.d <= 0) { const a = g + (i % 2 ? 1 : -1) * Math.PI * 5 / 6; q.d = 0; q.D = o.r + q.r; q.ox = Math.cos(a); q.oy = Math.sin(a); }
+        q.away = true; q.sp = 0.5; q.spin = i % 2 ? 2.4 : -2.4;
+      });
+      o.vx += Math.cos(g) * 0.24; o.vy += Math.sin(g) * 0.24; o.free = 6;
+      return true;
+    };
     flow.addEventListener("click", (e) => {
       const o = blocked(e) ? null : logoAt(e); if (!o) return;
-      const r = view.getBoundingClientRect(), x = r.left + o.x * side.px, y = r.top + o.y * side.px, R = o.R * side.px;
-      o.wait = 0.55; o.over = false; root.classList.remove("on-logo"); if (fx) fx.music.pop();
+      const r = view.getBoundingClientRect(), dx = o.x - (e.clientX - r.left) / side.px, dy = o.y - (e.clientY - r.top) / side.px, d = Math.hypot(dx, dy) || 1e-4;
+      o.over = false; root.classList.remove("on-logo"); if (fx) fx.music.pop();
       pairs = pairs.filter((p) => p[0] !== o && p[1] !== o);
-      // se era grande si divide: ognuno dei piccoli che c'erano dentro rinasce per conto suo, tutto intorno
-      balls.filter((q) => q.into === o).forEach((q, i) => {
-        const a = Math.random() * 1.5 + i * 2.6;
-        q.into = null; q.m = 0; q.x = o.x + Math.cos(a) * o.R * 1.5; q.y = o.y + Math.sin(a) * o.R * 1.5; q.vx = Math.cos(a) * 0.12; q.vy = Math.sin(a) * 0.12; q.wait = 0.7 + i * 0.15; q.size = 0; q.free = 6;
-      });
-      o.free = 6;
+      if (!split(o)) { o.vx += dx / d * 0.22; o.vy += dy / d * 0.22; o.grow -= 2.5; if (o.of) o.back = Math.max(o.back, 1.5); return; } // già piccola: si schiaccia e scappa
       balls.forEach((q) => {
         if (q === o || q.into) return;
-        const dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy) || 1e-4, k = 0.4 * Math.exp(-d * 2.6);
-        q.vx += dx / d * k; q.vy += dy / d * k; q.spin += (dx > 0 ? 1 : -1) * k * 2.4;
+        const x = q.x - o.x, y = q.y - o.y, z = Math.hypot(x, y) || 1e-4, k = 0.22 * Math.exp(-z * 3);
+        q.vx += x / z * k; q.vy += y / z * k;
       });
-      splash(x, y, 12, R * 0.5, R * 2, R * 0.28);
     });
+    // cuore che scoppia: si gonfia, trema e fa pop. Escono cuoricini e goccine (solo qui, mai nei contatti), che restano un attimo in giro e rientrano uno alla volta
+    const breakHeart = (s, t) => {
+      since += s;
+      if (since < POP) { shake = 0.004 * Math.sin(since * 75) * ramp(since / 0.6); return; } // si gonfia e trema
+      if (shake) { shake = 0; if (fx) fx.music.pop(); }
+      form.fill(0); formV.fill(0); sizeV = 0; // il cuore grande non c'è più: da qui la bolla rinasce tonda
+      // Tutto dipende solo dal tempo e dal centro: nessun salto possibile
+      const f = blobs[0], kx = Math.sqrt(cv.width / cv.height), cx = f.fx * kx, cy = f.fy / kx, u = since - POP, N = bits.length;
+      let home = 0, bump = 0; // home = quanta gelatina è già tornata (0-1)
+      bits.forEach((b, j) => {
+        const love = j % 2 === 0, a = j / N * Math.PI * 2 + 0.35, go = 1.15 + j * 1.2 / N;
+        const back = ramp((u - go) / 0.65), melt = ramp((back - 0.7) / 0.3), q = (1 - Math.exp(-6 * u)) * (1 - back), late = Math.max(0, u - go - 0.6);
+        home += melt / N; bump += late > 0 ? Math.exp(-7 * late) * Math.sin(late * 19) : 0;
+        b.drop = melt < 1; b.love = love ? ramp(u / 0.15) * (1 - ramp((back - 0.4) / 0.5)) : 0; b.turn = 0.35 * Math.sin(u * 3 + j);
+        b.x = (cx + Math.cos(a) * (love ? 0.25 : 0.29) * q) / kx;
+        b.y = (cy + (Math.sin(a) * (love ? 0.18 : 0.21) + 0.012 * Math.sin(u * 2.4 + j)) * q) * kx;
+        b.r = (love ? 0.044 : j % 4 === 1 ? 0.022 : 0.016) * (0.6 + 0.4 * ramp(u / 0.25)) * (1 + 0.25 * Math.exp(-5 * u) * Math.sin(20 * u));
+        b.a = b.drop ? 1 - melt : 1;
+      });
+      size = Math.max(0.001, Math.sqrt(home)) * (1 + 0.05 * bump);
+      if (home >= 1 && u > 3.1) { mood = "round"; size = 1; bits.forEach((b) => { b.love = 0; }); }
+    };
     let place = -1; // punto della pagina: 0 prima sezione, 1 esempi, 2 metodo, 3 domande, 4 contatti (con le vie di mezzo)
-    const ok = CrickSlime.pool(cv, view, blobs, (t, dt) => {
+    const ok = CrickSlime.pool(cv, view, [...blobs, ...bits], (t, dt) => {
       const vh = view.offsetHeight;
       let goal = ramp(-flow.getBoundingClientRect().top / hero.offsetHeight);
       marks.forEach((m) => { goal += ramp((vh - m.getBoundingClientRect().top) / (vh * 0.85)); });
@@ -568,26 +777,33 @@ if (mailBtn) {
       const shop = place < 1 ? place : Math.max(0, 2 - place); // quanto siamo dentro gli esempi
 
       // la forma ci arriva con una molla morbida, a piccoli passi così resta stabile anche se un fotogramma salta
-      left = Math.max(0, left - dt / 1000);
-      const want = left > 0 ? SHAPES[turnNo] : ROUND, s = Math.min(0.05, dt / 1000) / 3;
+      const like = mood !== "round" && since < POP; // cuore ancora intero
+      const wide = like ? WIDE[mood] : 1, soft = 1 - Math.exp(-dt * 0.003);
+      const apart = mood !== "round" && (mood !== "broken" || since < POP + 1.9); // le altre gocce tornano a posto solo alla fine, e con calma
+      clear += ((apart ? 1 : 0) - clear) * soft; room += ((WIDE[mood] || 1.2) - room) * soft;
+      if (place > 0.98 && mood !== "round") { mood = "round"; shake = 0; bits.forEach((b) => { b.drop = null; b.a = 1; b.love = 0; }); } // fuori dalla prima pagina si azzera
+      const want = like ? HEART : ROUND, s = Math.min(0.05, dt / 1000) / 3;
       for (let k = 0; k < 3; k++) {
         form.forEach((v, j) => { formV[j] += ((want[j] - v) * 42 - formV[j] * 8.5) * s; form[j] = v + formV[j] * s; });
-        sizeV += (((left > 0 ? 1.22 : 1) - size) * 42 - sizeV * 8.5) * s; size += sizeV * s;
+        sizeV += ((wide - size) * 42 - sizeV * 8.5) * s; size += sizeV * s;
       }
-      const sway = 0.12 * Math.sin(t * 0.9); // dondola appena
+      if (mood === "broken") breakHeart(s * 3, t);
+      const alive = mood === "broken" ? 1 - ramp(since / 0.4) : 1, sway = 0.13 * Math.sin(t * 0.9) - (mood === "round" ? 0 : 0.1); // un po' inclinato, dondola appena
+      const tic = (t * 0.95) % 1, pump = (Math.exp(-(((tic - 0.12) / 0.07) ** 2)) + 0.6 * Math.exp(-(((tic - 0.34) / 0.08) ** 2))) * clamp(0, 1, (size - 1) / 0.2) * alive; // batte: tu-tum
       for (let j = 0; j < form.length; j += 2) {
         const c = Math.cos(sway * (j / 2 + 1)), z = Math.sin(sway * (j / 2 + 1));
         shape[j] = form[j] * c - form[j + 1] * z; shape[j + 1] = form[j + 1] * c + form[j] * z;
       }
-      const grow = Math.max(0, 1 - place) * size; // scendendo si ritira
+      const grow = Math.max(0, 1 - place) * size * (1 + 0.035 * pump); // scendendo si ritira
       const go = 1 - Math.exp(-dt * 0.0018); // inseguimento pigro, da gelatina
       const thump = 1 + 0.07 * (fx ? fx.music.level : 0); // con la musica accesa respirano a tempo
       // loghi: nascono con calma, a tempo e non con lo scroll. Una goccia dopo l'altra si stacca, poi compare la C
       born = clamp(0, BIRTH, born + (place > 3.4 ? dt / 1000 : -dt / 450));
+      moveIcons(t, dt, Math.min(1, place), thump);
       if (born > 0) moveLogos(t, Math.min(0.05, dt / 1000));
       opt.calm = ramp((born - 0.6) / 1.8); opt.dim += (1 - opt.dim) * opt.calm;
       const logo = (b, i) => {
-        if (born <= 0) { opt.logo[i * 3] = 0; return; }
+        if (born <= 0) { opt.logo[i * 3] = opt.logo[i * 3 + 2] = 0; return; }
         const o = balls[i], s = ramp((born - i * 0.09) / 1.8);
         b.x += (o.x / side.x - b.x) * s; b.y += (o.y / side.y - b.y) * s; b.r = Math.max(0.002, b.r + ((o.into ? o.r : o.R) * o.size - b.r) * s);
         if (o.size < 0.03 && s > 0.99) b.x = b.y = FAR;
@@ -596,11 +812,13 @@ if (mailBtn) {
       };
       blobs.forEach((b, i) => {
         if (b.follow) {
-          b.fx += (mouse.x - b.fx) * go; b.fy += (mouse.y - b.fy) * go;
-          b.r = Math.max(0.002, b.r0 * grow) * thump;
-          b.x = grow < 0.02 ? FAR : b.fx; b.y = grow < 0.02 ? FAR : b.fy;
+          const chase = go * (mood !== "broken" ? 1 : Math.max(1 - ramp(since / 0.5), ramp((since - POP - 1) / 2))); // mentre scoppia si ferma, poi riparte piano
+          b.fx += (mouse.x - b.fx) * chase; b.fy += (mouse.y - b.fy) * chase;
+          b.r = Math.max(0.002, b.r0 * grow) * thump; b.a = loose(); // risalendo, aspetta che l'oggetto si sia sciolto
+          b.x = grow < 0.02 ? FAR : b.fx + shake; b.y = grow < 0.02 ? FAR : b.fy;
           if (born > 0) { b.x = balls[i].x / side.x; b.y = balls[i].y / side.y; b.r = 0.002; } // questa nasce da zero, gia' al suo posto
           logo(b, i); if (born > 0) b.r *= thump;
+          showHand(b);
           return;
         }
         const u = b.at[n], w = b.at[n + 1];
@@ -610,15 +828,30 @@ if (mailBtn) {
         logo(b, i);
         b.r *= thump;
         // mentre la bolla del mouse ha una forma, le gocce vicine si fanno da parte: così la sagoma si legge
-        const calm = clamp(0, 1, (size - 1) / 0.22) * Math.max(0, 1 - place * 2);
-        if (calm > 0.01) {
+        // lo spostamento (ox, oy) si muove sempre con una sua inerzia: anche se il conto cambia di colpo, la goccia scivola e non salta
+        const aside = clear * Math.max(0, 1 - place * 2); b.ox = b.ox || 0; b.oy = b.oy || 0;
+        if (aside > 0.001 || Math.abs(b.ox) + Math.abs(b.oy) > 1e-5) {
           const f = blobs[0], kx = Math.sqrt(cv.width / cv.height), dx = (b.x - f.fx) * kx, dy = (b.y - f.fy) / kx, far = Math.hypot(dx, dy) || 1e-4;
-          const gap = f.r0 * 1.22 * 1.75 + b.r * 1.3, push = Math.max(0, gap - far) * calm / far;
-          b.x += dx * push / kx; b.y += dy * push * kx;
+          const push = Math.max(0, f.r0 * room * 1.75 + b.r * 1.3 - far) * aside / far;
+          b.ox += (dx * push / kx - b.ox) * soft; b.oy += (dy * push * kx - b.oy) * soft;
+          b.x += b.ox; b.y += b.oy;
         }
+        // dietro gli esempi si raccolgono al centro e diventano la sagoma dell'attività
+        gather(b, i);
         // dietro gli esempi prende il colore dell'attività, una goccia dopo l'altra
-        const tone = slime.tone ? slime.tone(b.k) : b.c0, e = 1 - Math.exp(-dt * (0.0045 - i * 0.0003));
-        for (let j = 0; j < 3; j++) { b.tone[j] += (tone[j] - b.tone[j]) * e; b.c[j] = b.c0[j] + (b.tone[j] - b.c0[j]) * shop; }
+        const tone = slime.main ? hue(turn.near) : b.c0, dye = Math.max(shop, b.pull), e = 1 - Math.exp(-dt * (0.0045 - i * 0.0003));
+        for (let j = 0; j < 3; j++) { b.tone[j] += (tone[j] - b.tone[j]) * e; b.c[j] = b.c0[j] + (b.tone[j] - b.c0[j]) * dye; }
+      });
+
+      moveSign(t, dt);
+
+      // pezzetti nati da un clic
+      bits.forEach((b, j) => {
+        const o = b.ball, i = (blobs.length + j) * 3;
+        if (b.drop) { b.off = false; b.r = Math.max(0.002, b.r * Math.max(0, 1 - place)) * thump; opt.logo[i] = -1; opt.logo[i + 1] = b.turn; opt.logo[i + 2] = b.love; return; } // goccina dello scoppio
+        b.off = !o || born <= 0; if (b.off) return;
+        b.x = o.x / side.x; b.y = o.y / side.y; b.r = Math.max(0.002, (o.into ? o.r : o.R) * o.size * ramp((born - 1.8) / 1.2) * thump);
+        opt.logo[i] = 1; opt.logo[i + 1] = o.vx * 1.4 + o.spin; opt.logo[i + 2] = o.into ? 1 - ramp(o.m / 0.35) : 1;
       });
 
       // caricamento: finché la parola è intera le gocce ribollono attorno alle lettere, poi volano ai posti decisi qui sopra
@@ -642,10 +875,18 @@ if (mailBtn) {
         if (lava.boom > 2.4) lava.live = false;
       }
     }, gsap.ticker, opt);
-    if (ok) flow.classList.add("has-slime");
-    if (lava && ok) Promise.race([lava.ready, new Promise((r) => setTimeout(() => r(false), 1500))]).then((w) => lava.start(w));
+    if (ok) ok.then((v) => { if (v) flow.classList.add("has-slime"); });
+    if (lava && ok) Promise.race([lava.ready, new Promise((r) => setTimeout(() => r(false), 2600))]).then((w) => lava.start(w)); // i telefoni lenti ci mettono anche due secondi
     else if (lava) lava.start(false);
   } else if (lava) lava.start(false);
+
+  // i due "Contattami" sono di slime: in alto solo il bordo, nella prima pagina pieno. Con la musica accesa pulsano a tempo
+  if (window.CrickSlime) {
+    const beat = () => (fx ? fx.music.level : 0);
+    const cta = $(".nav-cta"), main = $(".hero-actions .btn");
+    if (cta) CrickSlime.button(cta, gsap.ticker, { beat });
+    if (main) CrickSlime.button(main, gsap.ticker, { full: true, beat });
+  }
 
   /* ---------- 4. Pulsanti magnetici ---------- */
   if (finePointer) {
@@ -771,7 +1012,7 @@ if (mailBtn) {
       // invito a sfogliare: una goccia preme sulla foto, si allunga verso sinistra e si tira dietro la striscia.
       // Si ripete ogni tanto finché non si sfoglia la prima volta
       const invite = () => {
-        const shut = "inset(0px 0px 0px 116px round 26px)", open = "inset(0px 0px 0px 0px round 26px)", gone = "inset(0px 116px 0px 0px round 26px)";
+        const shut = "inset(0px 0px 0px 116px round 26px)", open = "inset(0px 0.1px 0px 0px round 26px)" /* 0.1: con quattro zeri il browser accorcia la scritta e il bordo destro diventa squadrato */, gone = "inset(0px 116px 0px 0px round 26px)";
         nudge = gsap.timeline({ delay: 1.1, repeat: -1, repeatDelay: 3.2 })
           .set(hint, { x: 34, scale: 1.25, clipPath: shut, transformOrigin: "84% 50%" })
           .to(hint, { opacity: 1, scale: 1, duration: 0.28, ease: "power2.out" })
@@ -845,7 +1086,6 @@ if (mailBtn) {
     const phoneMq = matchMedia("(max-width: 860px)");
     const hex = (v) => { const n = parseInt(v.trim().slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
     const main = cards.map((c) => hex(c.style.getPropertyValue("--pg")));
-    const light = cards.map((c) => hex(c.style.getPropertyValue("--pn")));
 
     /* --- misure delle foto (si rileggono solo quando cambia la finestra) --- */
     let M = null;
@@ -857,17 +1097,23 @@ if (mailBtn) {
     measure();
 
     /* --- colore dell'attività al centro, per le gocce sullo sfondo (disegnate al punto 2) --- */
-    slime.tone = (k) => {
+    slime.now = () => {
       const x = M.W / 2 - gsap.getProperty(track, "x");
-      const i = M.x.reduce((best, v, j) => (Math.abs(v - x) < Math.abs(M.x[best] - x) ? j : best), 0);
-      return main[i].map((v, j) => (k === 0 ? v : k === 1 ? v * 0.45 + light[i][j] * 0.55 : v * 0.55));
+      return M.x.reduce((best, v, j) => (Math.abs(v - x) < Math.abs(M.x[best] - x) ? j : best), 0);
     };
+    // a che foto siamo, con le vie di mezzo (1,5 = a metà tra la seconda e la terza)
+    slime.at = () => gsap.utils.clamp(0, N - 1, (M.W / 2 - gsap.getProperty(track, "x") - M.x[0]) / M.step);
+    // dov'è la foto dell'attività, in pixel: quanto è lontana dal centro in orizzontale, e a che altezza. La sagoma le sta dietro
+    slime.spot = () => [M.x[slime.now()] + gsap.getProperty(track, "x") - M.W / 2, M.y];
+    slime.main = main;
+    slime.tone = () => main[slime.now()]; // un colore solo per attività
 
     // le schermate dei siti si scaricano tutte insieme, ma solo dopo che la prima pagina è pronta
     const fetchShots = () => cards.forEach((c) => { $("img", c).loading = "eager"; });
     if (document.readyState === "complete") fetchShots(); else addEventListener("load", fetchShots, { once: true });
 
     /* --- foto gelatinose --- */
+    if (window.CrickSlime) await CrickSlime.first(); // prima si prepara lo sfondo
     const cv = document.createElement("canvas");
     cv.className = "vf-jelly"; cv.setAttribute("aria-hidden", "true");
     const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
@@ -990,7 +1236,22 @@ void main() {
     // e parte solo quando la sezione occupa metà schermo: così si vede dall'inizio
     let seen = false;
     new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; }, { rootMargin: "-35% 0px" }).observe(works);
-    const dots = [...$("#vf-dots").children]; // la goccia accesa si riempie insieme al video
+    // barra del video: legge il punto vero del filmato a ogni fotogramma (se il video si ferma o carica, si ferma anche lei)
+    const bar = $("#vf-time"), fill = $("b", bar);
+    let alive = 0;
+    const drops = [...document.querySelectorAll("#vf-dots b")]; // telefono: il tempo riempie la goccia accesa in alto, niente barra sulla foto
+    const showTime = (best, off, dt) => {
+      const o = clips[playing], c = o && o.used && o.v.duration ? o.v : null;
+      if (phoneMq.matches) {
+        if (c && drops[playing]) drops[playing].style.transform = `translateX(${(-100 + 100 * c.currentTime / c.duration).toFixed(2)}%)`;
+        return;
+      }
+      alive += ((c && best < 0.2 ? 1 : 0) - alive) * (1 - Math.exp(-dt * 0.012));
+      bar.style.opacity = alive < 0.01 ? 0 : alive.toFixed(3);
+      bar.style.transform = `translateX(${off.toFixed(1)}px)`;
+      if (!c) return;
+      fill.style.transform = `translateX(${(-100 + 100 * c.currentTime / c.duration).toFixed(2)}%)`;
+    };
 
     // schermate ferme ritagliate come "object-fit: cover"
     const paint = async () => {
@@ -1024,7 +1285,7 @@ void main() {
     Promise.all(imgs.map((im) => (im.complete ? Promise.resolve() : new Promise((ok, no) => { im.addEventListener("load", ok, { once: true }); im.addEventListener("error", no, { once: true }); })))).then(async () => {
       await paint(); ready = true; paint(); draw(gsap.ticker.time, 16); works.classList.add("jelly");
     }).catch(() => { dead = true; cv.remove(); }); // foto mancante o bloccata: restano quelle normali
-    cv.addEventListener("webglcontextlost", () => { dead = true; works.classList.remove("jelly"); cv.remove(); $("#vf-tag").style.cssText = ""; });
+    cv.addEventListener("webglcontextlost", () => { dead = true; works.classList.remove("jelly"); cv.remove(); $("#vf-tag").style.cssText = $("#vf-time").style.cssText = ""; });
 
     const cardU = new Float32Array(N * 4), farU = new Float32Array(N);
     let last = null, lean = 0, push = 0;
@@ -1046,7 +1307,7 @@ void main() {
       }
       if (visible) direct(seen && best < 0.3 ? mid : -1); // appena si sfoglia il video si ferma, quando arriva l'altro parte il suo
       upload();
-      if (phone && playing >= 0 && clips[playing]) { const c = clips[playing].v; dots[playing].style.setProperty("--go", (c.currentTime / (c.duration || 1)).toFixed(3)); }
+      showTime(best, off, dt);
       let mv = Math.min(1, best * 2); mv = mv * mv * (3 - 2 * mv); // 0 = foto centrata, 1 = a metà strada
       const s = Math.min(0.033, dt / 1000);
       outV += (((best < 0.14 ? 1 : 0) - out) * 150 - outV * 19) * s; out += outV * s;
@@ -1123,17 +1384,17 @@ void main() {
 
   // corpo di slime delle schede (vedi slime.js); se non parte restano quelle sfumate
   const stack = $(".stack");
-  if (stack && window.CrickSlime) CrickSlime.cards(stack, { mouse: finePointer, ticker: gsap.ticker });
+  if (stack && window.CrickSlime) CrickSlime.cards(stack, { ticker: gsap.ticker });
 
   /* ---------- 8. Titoli: arrivano magri e un'onda li ingrassa, una volta sola.
-     Poi col mouse si ingrassano le lettere vicine al cursore (sul telefono resta solo l'onda) ---------- */
+     Poi si ingrassano le lettere vicine al cursore, o al dito sul telefono ---------- */
   if (fx) (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
     document.querySelectorAll("#lavori h2, #per-chi h2, #metodo h2, #chi-sono h2, #domande h2, #finale-line").forEach((h) => {
       h.classList.add("play-title");
       const sp = SplitText.create(h, { type: "lines,words,chars", wordsClass: "word", charsClass: "char" });
       sp.lines.forEach((l) => { l.style.whiteSpace = "nowrap"; }); // le righe restano quelle di partenza: allargandosi non va a capo niente
       lockLines(sp.lines);
-      const play = fx.fat(h, sp.chars, gsap.ticker, { rest: finePointer ? 620 : 800, pointer: finePointer });
+      const play = fx.fat(h, sp.chars, gsap.ticker, { rest: 620 });
       ScrollTrigger.create({ trigger: h, start: "top 82%", once: true, onEnter: play });
     });
   });
@@ -1148,6 +1409,7 @@ void main() {
      Ogni titolo diventa una "mappa di distanze" (quanto manca al bordo delle lettere) letta
      dalla scheda grafica. Se WebGL non c'è: freccia normale e vecchio gioco dei font. */
   if (finePointer && window.CrickSlime) (async () => {
+    await CrickSlime.first();
     const cv = document.createElement("canvas");
     cv.className = "slime-cursor"; cv.setAttribute("aria-hidden", "true");
     const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
@@ -1157,7 +1419,7 @@ void main() {
 precision highp float;
 uniform vec2 res; uniform float dpr, t, fs, over, alpha;
 uniform vec3 head, tail;      // x, y, raggio: la goccia e un corpo solo che si allunga dalla testa alla coda
-uniform vec4 pill; uniform float round, link;   // tasto di slime attorno ai link: centro, mezza misura, angoli, quanto e formato
+uniform vec4 pill; uniform float round, link, tied, was;   // was = quanto resta del tasto lasciato; tasto di slime attorno ai link: centro, mezza misura, angoli, quanto e formato; tied = 1 sta solo attorno alle scritte
 uniform vec2 hot[${NP}];      // numero della lettera, quanto e slime (0-1)
 uniform vec4 box; uniform vec2 ts; uniform float range;
 uniform sampler2D map;
@@ -1171,12 +1433,18 @@ float letters(vec2 p) {       // distanza dal bordo delle lettere
   vec2 q = clamp((p - box.xy) / box.zw * ts - .5, vec2(0.), ts - 1.001), i = floor(q), f = q - i;
   return mix(mix(texel(i), texel(i + vec2(1., 0.)), f.x), mix(texel(i + vec2(0., 1.)), texel(i + vec2(1., 1.)), f.x), f.y);
 }
+float keep = 1.;   // quanto si vede il tasto in questo punto: quello nuovo compare, quello lasciato svanisce
 float field(vec2 p, float w) {
   vec2 a = p - head.xy, b = tail.xy - head.xy;
   float h = clamp(dot(a, b) / max(dot(b, b), .01), 0., 1.);
   float d = length(a - b * h) - mix(head.z, tail.z, h);
-  if (link > .004) { vec2 q = abs(p - pill.xy) - pill.zw + round; d = smin(d, length(max(q, 0.)) + min(max(q.x, q.y), 0.) - round, .1 + 14. * link); }
-  d += sin(p.x * .16 + t * 3.) * sin(p.y * .17 - t * 2.4) * head.z * .07 * (1. - .85 * link);   // tremolio da gelatina
+  keep = was;
+  if (link > .004) {
+    vec2 q = abs(p - pill.xy) - pill.zw + round; float b2 = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - round;
+    if (b2 < d) keep = min(1., link);
+    d = smin(d, b2, .1 + 14. * link * (1. - tied));
+  }
+  d += sin(p.x * .16 + t * 3.) * sin(p.y * .17 - t * 2.4) * .8 * (1. - .85 * max(link, tied));   // tremolio da gelatina
   if (over > .5) {
     float l = letters(p) + .13 * fs - .138 * fs * clamp(w * 1.12, 0., 1.);   // segue la lettera: buchi e spazi restano vuoti
     l += 40. * (1. - smoothstep(0., .12, w));   // lettere non toccate: intatte, nessuna ombra
@@ -1190,13 +1458,13 @@ void main() {
   vec2 p = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) / dpr;
   float w = 0.;
   if (over > .5) { float id = owner(p); for (int i = 0; i < ${NP}; i++) if (abs(hot[i].x - id) < .5) w = max(w, hot[i].y); }   // tutta la lettera insieme
-  float d = field(p, w);
+  float d = field(p, w), seen = mix(1., keep, tied);
   float sh = .30 * (1. - smoothstep(-2., 12., d));   // ombra morbida: si stacca anche dal chiaro
   if (d > 12.) { gl_FragColor = vec4(0.); return; }
   float e = 1.5;
   vec2 g = vec2(field(p + vec2(e, 0.), w) - d, field(p + vec2(0., e), w) - d) / e;
   float m = 1. - smoothstep(-.6, .6, d);
-  float depth = mix(head.z * .95, .085 * fs, over * clamp(w * 2., 0., 1.));
+  float depth = mix(10.5, .085 * fs, over * clamp(w * 2., 0., 1.));
   float k = 1. - clamp(-d / depth, 0., 1.);
   vec3 n = normalize(vec3(g.x * k, -g.y * k, sqrt(max(.03, 1. - k * k))));
   vec3 L = normalize(vec3(-.45, .7, .55));
@@ -1208,8 +1476,8 @@ void main() {
   vec3 col = c * (.42 + .62 * l) + (c * .5 + .5) * (pow(1. - n.z, 2.) * .30 + pow(s, 8.) * .18) + clamp((s - .95) / .03, 0., 1.) * .8;
   // sui link il centro diventa quasi trasparente: la parola resta leggibile, si vede il bordo di gelatina
   vec2 q = p - head.xy;
-  m *= 1. - min(1., link * 1.8) * smoothstep(2., 9., -d) * (.86 - .14 * exp(-dot(q, q) / 900.));
-  gl_FragColor = vec4(min(col, 1.) * m, m + sh * (1. - m) * (1. - link * step(d, 0.))) * alpha;
+  m *= 1. - max(min(1., link * 1.8), tied) * smoothstep(2., 9., -d) * (.86 - .14 * exp(-dot(q, q) / 900.));
+  gl_FragColor = vec4(min(col, 1.) * m, m + sh * (1. - m) * (1. - max(link, tied) * step(d, 0.))) * alpha * seen;
 }`;
     const pr = await CrickSlime.link(gl, FRAG);
     if (!pr) return;
@@ -1218,7 +1486,8 @@ void main() {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const U = {};
-    ["res", "dpr", "t", "fs", "over", "alpha", "head", "tail", "pill", "round", "link", "hot", "box", "ts", "range", "map"].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
+    ["res", "dpr", "t", "fs", "over", "alpha", "head", "tail", "pill", "round", "link", "tied", "was", "hot", "box", "ts", "range", "map"].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
+    gl.uniform1f(U.tied, SLIME_CURSOR ? 0 : 1);
     gl.uniform1i(U.map, 0); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     document.body.appendChild(cv);
 
@@ -1346,7 +1615,8 @@ void main() {
     let active = null, warm = false, lastL = null, show = 0, rad = 11, soft = 0, squash = 0, blank = true;
     // tasto di slime: el = link sotto il mouse, box = forma da prendere, link = quanto è formato (molla)
     let el = null, big = false, link = 0, linkV = 0, fresh = true, shape = null;
-    const box = { x: 0, y: 0, w: 0, h: 0, r: 0 };
+    const box = { x: 0, y: 0, w: 0, h: 0, r: 0 }, old = { ...box, k: 0 }; // old = il tasto appena lasciato, che si ritira (k = quanto ne resta)
+    let home = null; // link attorno a cui sta adesso lo slime
     const pickLink = (a) => {
       if (a === el) return;
       el = a; big = false; shape = null;
@@ -1385,7 +1655,6 @@ void main() {
 
     function frame(t, dt) {
       const ease = (k) => 1 - Math.exp(-dt * k);
-      if (!SLIME_CURSOR && show < 0.02) { head.x = tail.x = mouse.x; head.y = tail.y = mouse.y; } // la goccia nasce sotto la freccia
       show += ((mouse.on && (SLIME_CURSOR || (el && !big) || link > 0.05) ? 1 : 0) - show) * ease(0.012);
       if (show < 0.01 && !warm) {
         if (!blank) { blank = true; gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
@@ -1431,14 +1700,17 @@ void main() {
       }
       const wrap = !!lr && !big && !inside && mouse.on;
       if (wrap) {
-        const w = lr.width / 2 + shape.px, h = lr.height / 2 + shape.py, k = fresh ? 1 : ease(0.016); // da un link all'altro scivola
+        // lo slime sta sempre e solo attorno alla sua scritta. Cambiando link non scivola: quello vecchio si ritira dov'è, il nuovo cresce al suo posto
+        if (!SLIME_CURSOR && el !== home) { if (home && link > 0.05) Object.assign(old, box, { k: Math.min(1, link) }); home = el; link = linkV = 0; fresh = true; }
+        const w = lr.width / 2 + shape.px, h = lr.height / 2 + shape.py, k = fresh || !SLIME_CURSOR ? 1 : ease(0.016);
         const to = { x: lr.left + lr.width / 2, y: lr.top + lr.height / 2, w, h, r: Math.min(shape.r, w, h) };
         for (const q in box) box[q] += (to[q] - box[q]) * k;
         fresh = false;
       }
       const s = Math.min(0.033, dt / 1000);
       linkV += (((wrap ? 1 : 0) - link) * 190 - linkV * 24) * s; link += linkV * s;
-      if (!wrap && link < 0.004) { link = linkV = 0; fresh = true; }
+      if (!wrap && link < 0.004) { link = linkV = 0; fresh = true; home = null; }
+      old.k *= Math.exp(-dt * 0.016); if (old.k < 0.03) old.k = 0;
       soft += ((lr && big && !inside ? 1 : 0) - soft) * ease(0.014);
       squash *= Math.exp(-dt * 0.007);
       const goal = inside ? gsap.utils.clamp(11, 15, active.fs * 0.08) : 11 + 8 * soft;
@@ -1451,14 +1723,19 @@ void main() {
       let tx = tail.x - head.x, ty = tail.y - head.y;
       const len = Math.hypot(tx, ty), lim = far * (1 - Math.exp(-len / far)); // si allunga sempre meno, senza scatti
       if (len > 0.01) { tx *= lim / len; ty *= lim / len; }
-      const st = lim / far, r1 = r0 * (1 - 0.16 * st), r2 = r0 * (1 - 0.55 * st);
-      const px = head.x + tx, py = head.y + ty, g = Math.max(0, Math.min(1.06, link));
+      const st = lim / far, g = Math.max(0, Math.min(1.06, link));
+      let r1 = r0 * (1 - 0.16 * st), r2 = r0 * (1 - 0.55 * st), px = head.x + tx, py = head.y + ty;
+      if (!SLIME_CURSOR) { // niente goccia attaccata alla freccia: testa e coda servono solo a disegnare il tasto vecchio che si ritira
+        const q = old.k ? old : box, half = Math.max(0, q.w - q.h) * (old.k ? 1 : 0);
+        head.x = q.x - half; px = q.x + half; head.y = py = q.y; r1 = r2 = old.k ? q.h * (0.7 + 0.3 * old.k) : -30;
+      }
       let x1 = Math.min(head.x, px) - r1, x2 = Math.max(head.x, px) + r1, y1 = Math.min(head.y, py) - r1, y2 = Math.max(head.y, py) + r1;
       // il tasto cresce dalla goccia fino ad avvolgere la parola
       const mixTo = (a, b) => a + (b - a) * g;
-      const bx = mixTo(head.x, box.x), by = mixTo(head.y, box.y), bw = mixTo(r1 * 0.9, box.w), bh = mixTo(r1 * 0.9, box.h);
+      const free = SLIME_CURSOR, bx = free ? mixTo(head.x, box.x) : box.x, by = free ? mixTo(head.y, box.y) : box.y;
+      const bw = free ? mixTo(r1 * 0.9, box.w) : box.w * (0.82 + 0.18 * g), bh = free ? mixTo(r1 * 0.9, box.h) : box.h * (0.7 + 0.3 * g);
       if (g > 0) { x1 = Math.min(x1, bx - bw - 6); x2 = Math.max(x2, bx + bw + 6); y1 = Math.min(y1, by - bh - 6); y2 = Math.max(y2, by + bh + 6); }
-      gl.uniform4f(U.pill, bx, by, bw, bh); gl.uniform1f(U.round, Math.min(bw, bh, mixTo(r1 * 0.9, box.r))); gl.uniform1f(U.link, Math.min(1, g));
+      gl.uniform4f(U.pill, bx, by, bw, bh); gl.uniform1f(U.round, Math.min(bw, bh, free ? mixTo(r1 * 0.9, box.r) : box.r)); gl.uniform1f(U.link, Math.min(1, g));
       const text = !!active && warm;
       hot.fill(0);
       if (text) {
@@ -1474,7 +1751,7 @@ void main() {
         gl.uniform2f(U.ts, active.w, active.h); gl.uniform1f(U.range, active.range); gl.uniform1f(U.fs, active.fs);
         gl.uniform2fv(U.hot, hot);
       } else if (!under) active = null;
-      gl.uniform1f(U.over, text ? 1 : 0); gl.uniform1f(U.t, t % 1000);
+      gl.uniform1f(U.was, old.k); gl.uniform1f(U.over, text ? 1 : 0); gl.uniform1f(U.t, t % 1000);
       gl.uniform1f(U.alpha, (1 - 0.45 * soft) * show); // sui riquadri grandi la goccia è trasparente: la scritta sotto si legge
       gl.uniform3f(U.head, head.x, head.y, r1); gl.uniform3f(U.tail, px, py, r2);
       // disegno solo il rettangolo che serve, non tutto lo schermo

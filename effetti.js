@@ -13,9 +13,13 @@ window.CrickFx = (() => {
   /* ---------- Lettere che si ingrassano ----------
      Ogni lettera ha uno spessore da -1 (magra) a 0 (normale) a 1 (grassa e larga).
      wave = quando il titolo arriva, un'onda lo attraversa e lo ingrassa. Col mouse si ingrassano le lettere vicine.
-     Sul telefono c'è solo l'onda. rest = spessore da fermo. */
-  const mouse = { x: 0, y: 0, on: false };
-  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; } }, { passive: true });
+     Sul telefono lo stesso col dito: finché tocca, e ancora un attimo dopo. rest = spessore da fermo. */
+  const mouse = { x: 0, y: 0, on: false }; let off = 0;
+  const aim = (e) => { clearTimeout(off); mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; };
+  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || mouse.on) aim(e); }, { passive: true });
+  addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") aim(e); }, { passive: true });
+  addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") { clearTimeout(off); off = setTimeout(() => { mouse.on = false; }, 420); } }, { passive: true });
+  addEventListener("pointercancel", () => { clearTimeout(off); mouse.on = false; }, { passive: true }); // sta solo scorrendo
   document.documentElement.addEventListener("mouseleave", () => { mouse.on = false; });
 
   function fat(el, chars, ticker, { rest = 800, wave = true, pointer = true } = {}) {
@@ -199,6 +203,58 @@ window.CrickFx = (() => {
   music.pop = () => {};
   const btn = document.getElementById("music");
   if (btn) musicButton(btn);
+  // colpo di luce su musica e giorno/notte: ogni tasto smette al suo primo clic, per tutta la visita.
+  // Ricaricando la pagina riparte (cosi' si puo' rivedere in anteprima)
+  const nav = performance.getEntriesByType("navigation")[0], again = !!nav && nav.type === "reload";
+  [btn, document.getElementById("tema")].forEach((b) => {
+    if (!b) return;
+    const key = "crick-visto-" + b.id, met = () => b.classList.add("met");
+    try { if (again) sessionStorage.removeItem(key); else if (sessionStorage.getItem(key)) met(); } catch (_) { /* memoria bloccata: riparte a ogni pagina */ }
+    b.addEventListener("click", () => {
+      try { sessionStorage.setItem(key, "1"); } catch (_) { /* come sopra */ }
+      met();
+    }, { once: true });
+  });
+
+  /* ---------- Suono al passaggio ----------
+     Una bollicina morbida quando il mouse arriva su un tasto o un link. Ogni volta una nota diversa della stessa scala
+     (pentatonica: stanno bene in qualunque ordine), cosi' passando su piu' tasti ne esce una piccola melodia.
+     Si prova a partire da subito; se il browser lo vieta (regola di Chrome, Safari e Firefox) si accende al primo clic o tasto, ovunque.
+     Sul telefono non si passa sopra ai tasti: la stessa bollicina suona quando se ne tocca uno. */
+  (() => {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5], WALK = [0, 2, 1, 3, 2, 4, 3, 5, 4, 2, 3, 1];
+    let ctx = null, out = null, last = null, step = 0, before = 0;
+    const wake = () => {
+      if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
+      ctx = new Ctx(); out = ctx.createBiquadFilter(); out.type = "lowpass"; out.frequency.value = 3200; out.connect(ctx.destination); ctx.resume();
+    };
+    ["pointerdown", "pointerup", "keydown"].forEach((n) => addEventListener(n, wake, { passive: true, capture: true }));
+    if (fine) wake();
+    const voice = (f0, f1, len, vol, at) => {
+      const n = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(f1, n + 0.055); // sale in fretta: e' la bollicina
+      g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(vol, n + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, n + len);
+      o.connect(g); g.connect(out); o.start(n); o.stop(n + len + 0.02);
+    };
+    const note = () => {
+      const f = NOTES[WALK[step++ % WALK.length]];
+      voice(f * 0.62, f, 0.2, 0.05, 0); voice(f * 1.24, f * 2, 0.11, 0.012, 0.004); // corpo tondo e un velo brillante
+    };
+    if (!fine) document.addEventListener("click", (e) => { // un tocco vero, non uno scorrimento
+      if (e.isTrusted && e.target.closest && e.target.closest("a, button, summary")) { wake(); note(); }
+    }, { passive: true });
+    document.addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse" || !e.target.closest) return;
+      const key = e.target.closest("a, button, summary");
+      if (key === last) return;
+      last = key;
+      if (!key || !ctx || ctx.state !== "running" || e.timeStamp - before < 45) return;
+      before = e.timeStamp; note();
+    }, { passive: true });
+  })();
 
   return { fat, cycle, melt, music };
 })();
