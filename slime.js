@@ -77,6 +77,8 @@ window.CrickSlime = (() => {
      word.ready dice quando e pronta. opt.shape = sagoma della prima goccia: WAVES coppie coseno/seno (tutte a zero = tonda; se manca non si calcola). */
   const WAVES = 14;
   let first = Promise.resolve(); // lo sfondo si prepara per primo; parole, tasti, schede e foto aspettano lui, cosi la pagina si apre prima
+  // quiet = l'apertura e finita: solo da qui si fanno i lavori pesanti (oggetti 3D, foto, schede), cosi l'esplosione non ha scatti
+  let calmDown; const quiet = new Promise((ok) => { calmDown = ok; }); setTimeout(() => calmDown(), 7000);
   function pool(cv, host, blobs, step, ticker, opt = {}) {
     const gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false });
     if (!gl) return false;
@@ -264,6 +266,7 @@ void main() {
       const half = gl.getExtension("OES_texture_half_float"), fine = half && gl.getExtension("OES_texture_half_float_linear") && gl.getExtension("EXT_color_buffer_half_float");
       const now = U, progs = await Promise.all(MODELS.map((m) => link(gl, TOOLS + m + MARCH)));
       if (!progs.every(Boolean) || U !== now) return;
+      await quiet; if (U !== now) return;
       // quanto e veloce questa scheda grafica? Si cronometra qualche disegno e si sceglie la definizione piu alta che resta fluida (a riposo va piano: 5 ms qui sono circa 2 mentre lavora)
       const m3 = progs.map((pr) => { const u = { pr }; ["view", "spin", "act"].forEach((n) => { u[n] = gl.getUniformLocation(pr, n); }); return u; });
       const back = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.viewport(0, 0, W, H); gl.useProgram(U.pr); };
@@ -300,18 +303,23 @@ void main() {
       gl.uniform2f(u.view, S, 1.3); gl.uniformMatrix3fv(u.spin, false, spin); gl.uniform2fv(u.act, ic.act);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-    const drawModel = () => {
+    let turns = 0, rested = 0, was = "";
+    const drawModel = (dt) => {
       const { m3, maps } = M3, k = ic.morph[2], S = Math.round(ic.side * quality.k);
       if (S !== M3.S) {   // il dispositivo fatica: anche le mappe diventano piu piccole
         M3.S = S;
         maps.forEach((m) => { gl.activeTexture(gl.TEXTURE1 + m.n); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, m.type, null); });
         gl.activeTexture(gl.TEXTURE0);
       }
+      // telefono: a forma ferma l'oggetto gira piano, basta ridisegnarlo una volta ogni due o tre fotogrammi
+      const same = [ic.morph[0], ic.morph[1], k <= 0.002 || k >= 0.998 ? Math.round(k) : turns++, S].join(); rested += dt;
+      if (ic.thrift && same === was && rested < ic.thrift) { gl.viewport(0, 0, W, H); return; }
+      rested = 0; was = same;
       if (k <= 0.998) paintModel(m3[ic.morph[0]], maps[0].fb, S, ic.spinA);
       if (k >= 0.002) paintModel(m3[ic.morph[1]], maps[1].fb, S, ic.spinB);   // durante il passaggio si vedono tutti e due, fusi
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(U.pr);
     };
-    let U = null, W = 0, H = 0, unit = 1, visible = false;
+    let U = null, W = 0, H = 0, unit = 1, visible = false, blank = false;
     const pos = new Float32Array(N * 4), colors = new Float32Array(N * 3), logos = new Float32Array(N * 3);
     // tetto ai pixel (1 milione se non detto): nitido, ma leggero anche su schermi grandi
     const resize = () => {
@@ -319,6 +327,7 @@ void main() {
       const k = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt((opt.pixels || 1.0e6) / (w * h))) * quality.k;
       const nw = Math.round(w * k), nh = Math.round(h * k);
       if (!U || (nw === W && nh === H)) return;
+      blank = true;   // cambiare misura svuota la tela: va ridisegnata subito
       W = cv.width = nw; H = cv.height = nh; unit = Math.sqrt(W * H);
       gl.viewport(0, 0, W, H); gl.uniform2f(U.res, W, H); gl.uniform1f(U.unit, unit);
     };
@@ -357,8 +366,8 @@ void main() {
     const beat = pace();
     new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }).observe(host);
     ticker.add((t, dt) => {
-      if (!visible || !U || !(dt = beat(dt, opt.lock && opt.lock()))) return;   // lock = va disegnata a ogni fotogramma, per restare attaccata alla pagina
-      step(t, dt);
+      if (!visible || !U || !(dt = beat(dt, (opt.lock && opt.lock()) || blank))) return;   // lock = va disegnata a ogni fotogramma, per restare attaccata alla pagina
+      blank = false; step(t, dt);
       let n = 0; // solo quelle accese (b.off = goccia di scorta), una di fila all'altra
       blobs.forEach((b, i) => {
         if (b.off) return;
@@ -373,7 +382,7 @@ void main() {
         gl.uniform4f(U.wbox, word.cx === undefined ? W / unit / 2 : word.cx * sc, (word.cy === undefined ? window.innerHeight / 2 : word.cy) * sc, wm[0], wm[1]);
       }
       gl.uniform1f(U.dim, opt.dim || 1); gl.uniform1f(U.day, day.v); gl.uniform1f(U.calm, opt.calm || 0); if (opt.logo) gl.uniform3fv(U.logo, logos); gl.uniform1f(U.t, t); if (opt.shape) gl.uniform2fv(U.wave, opt.shape);
-      if (ic) { if (M3 && ic.at[2] > 0.002) drawModel(); gl.uniform4fv(U.icon, ic.at); gl.uniform1f(U.jelly, ic.jelly); gl.uniform1f(U.clear, ic.clear || 0); gl.uniform1f(U.melt, ic.melt); gl.uniform3fv(U.tint, ic.tint); gl.uniform3fv(U.tint2, ic.tint2); gl.uniform1f(U.turn, ic.morph[2]); gl.uniform1f(U.grain, 1 / (M3 ? M3.S : 1)); }
+      if (ic) { if (M3 && ic.at[2] > 0.002) drawModel(dt); gl.uniform4fv(U.icon, ic.at); gl.uniform1f(U.jelly, ic.jelly); gl.uniform1f(U.clear, ic.clear || 0); gl.uniform1f(U.melt, ic.melt); gl.uniform3fv(U.tint, ic.tint); gl.uniform3fv(U.tint2, ic.tint2); gl.uniform1f(U.turn, ic.morph[2]); gl.uniform1f(U.grain, 1 / (M3 ? M3.S : 1)); }
       gl.uniform4fv(U.b, pos); gl.uniform3fv(U.c, colors);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
@@ -972,7 +981,7 @@ void main() {
 }`;
 
   async function cards(stack, { ticker }) {
-    await first;
+    await quiet;
     const glc = document.createElement("canvas");
     const gl = glc.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
     const P = gl && finish(gl, await link(gl, CARD), ["res", "size", "dpr", "t", "amp", "bend", "seed", "stop", "inkA", "inkB", "poke", "day"]);
@@ -1044,5 +1053,5 @@ void main() {
     return true;
   }
 
-  return { cards, pool, waves, words, frame, button, guard, quality, link, day, first: () => first };
+  return { cards, pool, waves, words, frame, button, guard, quality, link, day, first: () => first, quiet: () => quiet, calmDown: () => calmDown() };
 })();

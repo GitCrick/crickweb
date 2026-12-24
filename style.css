@@ -911,7 +911,7 @@ h2 { color: var(--cream); }
 .foot .brand-ico { width: 22px; height: 22px; }
 
 /* menu: niente più fusione "difference" (tingeva il logo); colori veri + velo scuro quando si scorre */
-.nav { mix-blend-mode: normal; color: var(--cream); transition: translate .45s var(--ease-out), background-color .3s ease, backdrop-filter .3s ease; }
+.nav { mix-blend-mode: normal; color: var(--cream); transition: translate .45s var(--ease-out); }
 .nav.nav-solid { background: rgba(var(--halo), .62); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 
 /* ================================================================
@@ -1030,7 +1030,13 @@ html.motion .card { will-change: transform; }
 
 /* menu: torna la sfocatura (piaceva a Cristian, soprattutto sopra le foto degli esempi).
    È solo la striscia del menu, quindi il costo resta basso; raggio un po' più piccolo di prima. */
-.nav.nav-solid { background: rgba(var(--halo), .5); -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3); }
+.nav.nav-solid { background: none; }
+/* la sfocatura e' sempre la stessa e cambia solo quanto si vede: animare il suo raggio bloccava la pagina ~0,5 s al primo scorrimento */
+.nav::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .3s ease;
+  background: rgba(var(--halo), .5); -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3);
+}
+.nav.nav-solid::before { opacity: 1; }
 
 /* controllo finale: titolo grande ma con testo e pulsanti dentro la prima schermata */
 .hero-title { font-size: clamp(72px, min(13.4vw, 19.5vh), 250px); }
@@ -1462,22 +1468,11 @@ html.motion .works-note { left: var(--gutter); translate: none; bottom: auto; fo
 @media (max-width: 389px) { html.motion .works .vf-side h2 { font-size: 5.1vw; white-space: nowrap; } }
 
 /* ================================================================
-   INVITO A SFOGLIARE (telefono): una goccia preme sulla foto, si
-   allunga verso sinistra e si tira dietro la striscia. In alto cinque
-   gocce: quella accesa e' l'attivita' che si sta guardando.
+   PUNTINI (telefono): quanti esempi ci sono da sfogliare; quello
+   pieno e' l'attivita' che si sta guardando.
    ================================================================ */
-.vf-drag, .vf-dots { display: none; }
+.vf-dots { display: none; }
 @media (max-width: 860px) {
-  html.motion .vf-drag {
-    position: absolute; z-index: 4; left: 50%; top: 46%; margin-left: -84px; width: 168px; height: 52px; border-radius: 26px;
-    display: grid; place-items: center; padding-right: 6px; pointer-events: none; opacity: 0; will-change: transform, clip-path, opacity;
-    font-size: 18px; font-weight: 700; color: var(--cream);
-    background:
-      radial-gradient(26px 9px at 24px 11px, rgba(255, 255, 255, .85), transparent 70%),
-      radial-gradient(80% 70% at 50% 58%, rgba(18, 19, 24, .82), rgba(18, 19, 24, .5) 70%, transparent),
-      var(--pg);
-    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pn) 70%, transparent), inset 0 -7px 12px rgba(0, 0, 0, .32), inset 0 5px 10px rgba(255, 255, 255, .28);
-  }
   html.motion .vf-dots { display: flex; justify-content: flex-end; gap: 5px; margin: 10px 0 0; padding: 0; }
   .vf-dots i { position: relative; width: 7px; height: 7px; border-radius: 4px; background: rgba(var(--fg), .34); overflow: hidden; transition: width .35s var(--ease-out); }
   .vf-dots i.on { width: 30px; }
@@ -1489,11 +1484,12 @@ html.motion .works-note { left: var(--gutter); translate: none; bottom: auto; fo
    scoppia uno, e la manina quando il mouse ci passa sopra.
    ================================================================ */
 .logo-drop {
-  position: fixed; z-index: 112; border-radius: 50%; pointer-events: none; will-change: transform;
-  background: radial-gradient(circle at 32% 28%, #fff 0 9%, transparent 16%), radial-gradient(circle at 34% 30%, #F6C29E, #E8774A 55%, #A9482A);
+  position: fixed; z-index: 112; pointer-events: none; will-change: transform;
+  /* immagine e non sfumatura CSS: la prima sfumatura cosi' bloccava la scheda grafica ~80 ms, proprio durante l'esplosione */
+  background: url(img/gocce.webp) 0 0 / 300% 100% no-repeat;
 }
-.logo-drop.blue { background: radial-gradient(circle at 32% 28%, #fff 0 9%, transparent 16%), radial-gradient(circle at 34% 30%, #AEB8F5, #6C7BD9 55%, #414FA6); }
-.logo-drop.cream { background: radial-gradient(circle at 34% 30%, #fff, #F4EEE2 55%, #CFC3AC); }
+.logo-drop.blue { background-position: 50% 0; }
+.logo-drop.cream { background-position: 100% 0; }
 html.on-logo, html.on-logo .flow { cursor: pointer; }
 /* prima pagina: la bolla che segue il mouse si puo' cliccare (diventa un cuore, poi scoppia) */
 html.on-ball .hero, html.on-ball .hero * { cursor: pointer; }
@@ -1511,8 +1507,9 @@ html.on-ball .hero, html.on-ball .hero * { cursor: pointer; }
 /* caricamento di plasma: la pagina sotto resta nascosta finche' "Crick" non esplode, poi compare in dissolvenza */
 html.motion .loader.plasma { background: none; cursor: pointer; }
 .loader.plasma > * { display: none; }
-html.intro-on :is(.nav, .sound, .tema, .foot, main > :not(.flow-bg)) { opacity: 0; pointer-events: none; }
-html.intro-out :is(.nav, .sound, .tema, .foot, main > :not(.flow-bg)) { transition: opacity .7s ease; }
+/* solo quello che si vede: far comparire anche le sezioni piu' in basso costava ~80 ms sul telefono, a meta' esplosione */
+html.intro-on :is(.nav, .sound, .tema, .hero, .works .vf-side h2, .works-note, .vf-dots) { opacity: 0; pointer-events: none; }
+html.intro-out :is(.nav, .sound, .tema, .hero, .works .vf-side h2, .works-note, .vf-dots) { transition: opacity .7s ease; }
 /* .vol su schermi al tocco non serve: ci sono i tasti del volume del telefono */
 @media (hover: none) { .vol { display: none; } }
 /* finche' non si sa se il plasma parte: fondo liscio, uguale a quello delle gocce, cosi' il passaggio non si vede */
@@ -1571,7 +1568,7 @@ html.motion .vf-time {
 .vf-time b { display: block; height: 100%; border-radius: inherit; background: var(--pn); transform: translateX(-100%); will-change: transform; }
 @media (max-width: 860px) { html.motion .vf-time { top: auto; bottom: calc(100% + 20px); height: 5px; } }
 /* di giorno il colore chiaro si perderebbe sul fondo: barra e puntino acceso prendono quello scuro del nome */
-html.day .vf-time b, html.day .vf-dots b { background: color-mix(in srgb, var(--pg) 58%, #17181F); }
+html.day .vf-time b, html.day .vf-dots i.on { background: color-mix(in srgb, var(--pg) 58%, #17181F); }
 
 /* ================================================================
    TELEFONO COME IL PC: al tocco i link rispondono subito, premuti
@@ -1589,29 +1586,57 @@ button, a, summary { touch-action: manipulation; }
 .has-slime .about-text { position: relative; isolation: isolate; }
 .has-slime .about-text::before {
   content: ""; position: absolute; z-index: -1; inset: 18% -9% -14%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(var(--halo), .74) 45%, rgba(var(--halo), 0));
+  background: radial-gradient(closest-side, rgba(var(--halo), .58) 45%, rgba(var(--halo), 0));
 }
-@media (max-width: 860px) { .has-slime .about-text::before { inset-inline: 0; } }
+@media (max-width: 860px) { .has-slime .about-text::before { inset-inline: 0; background: radial-gradient(closest-side, rgba(var(--halo), .34) 45%, rgba(var(--halo), 0)); } }
 
 /* ================================================================
-   ESEMPI SUL TELEFONO, piu' leggeri: titolo grande su tutta la riga,
-   una sola fila di gocce (la goccia accesa si riempie col video) al
-   posto di numero, puntini e barra; due etichette su una riga sola.
+   ESEMPI SUL TELEFONO: titolo su tutta la riga, puntini vuoti accanto
+   alla nota, durata del video sopra la foto e nome sotto.
    ================================================================ */
 @media (max-width: 860px) {
   html.motion .works .vf-side h2 { font-size: min(7.4vw, 34px); max-width: none; white-space: nowrap; }
   html.motion .works-note { top: calc(74px + min(7.4vw, 34px) * 1.05 + 9px); }
-  html.motion .vf-count, html.motion .vf-time { display: none; }
-  html.motion .vf-meta { top: calc(74px + min(7.4vw, 34px) * 1.05 + 14px); }
-  html.motion .vf-dots { margin: 0; }
-  .vf-dots i.on { width: 46px; background: color-mix(in srgb, var(--pn) 42%, transparent); }
-  .vf-dots b { position: absolute; inset: 0; border-radius: inherit; background: var(--pn); opacity: 0; transform: translateX(-100%); }
-  .vf-dots i.on b { opacity: 1; }
-  html.motion .vf-drag { top: 17%; }
-  html.motion .vf-feats { flex-wrap: nowrap; }
+  html.motion .vf-count { display: none; }
+  html.motion .vf-meta { top: calc(74px + min(7.4vw, 34px) * 1.05 + 12px); }
+  html.motion .vf-dots { margin: 0; gap: 7px; }
+  .vf-dots i, .vf-dots i.on { width: 9px; height: 9px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px rgba(var(--fg), .55); transition: background-color .3s ease, box-shadow .3s ease; }
+  .vf-dots i.on { background: var(--pn); box-shadow: none; }
+  html.motion .vf-time { bottom: calc(100% + 16px); }
   html.motion .vf-title { font-size: min(4.05vw, 17px); white-space: nowrap; }
+  html.motion .vf-feats { flex-wrap: nowrap; }
   html.motion .vf-feats li { font-size: min(3.3vw, 13px); padding-inline: min(2.5vw, 11px); white-space: nowrap; }
   html.motion .vf-feats li:nth-child(n + 3) { display: none; }
 }
 @media (max-width: 860px) and (max-height: 760px) { html.motion .vf-biz { display: block; } html.motion .vf-now { gap: 8px; } }
 @media (max-width: 860px) and (max-height: 600px) { html.motion .vf-feats { display: none; } }
+
+/* caricamento su PC: la barra di scorrimento resta al suo posto, cosi' all'apertura la pagina non si sposta */
+@media (hover: hover) and (pointer: fine) { html.lenis.lenis-stopped:not(.lenis-autoToggle) { overflow-y: scroll; } }
+
+/* sfondo agganciato alla pagina (telefono, funzione "stick"): scorre insieme al testo, senza rincorrerlo */
+.flow-view.stuck { position: absolute; left: 0; right: 0; will-change: transform; }
+
+/* LAVORO VERO sul telefono: prima il titolo, poi il sito, poi due righe e il tasto */
+@media (max-width: 860px) {
+  .real > div { display: contents; }
+  .real h2 { order: -1; margin-bottom: 26px; }
+  .real p { margin: 0; }
+  .real .btn { justify-self: start; }
+}
+
+/* ULTIMA SEZIONE sul telefono: tasti un po' piu' piccoli, stesse proporzioni, piu' spazio ai loghetti */
+@media (max-width: 860px) {
+  .contact { width: 82%; margin-inline: auto; gap: 36px; }
+  .contact-btn { padding: 19px 18px; border-radius: 24px; }
+  .contact-btn b { font-size: clamp(44px, 12.3vw, 66px); }
+  .contact-btn .c-ico { width: 48px; top: -23px; }
+  .contact-btn.c-mail .c-ico { top: -23px; }
+}
+
+/* prove a schermo vuoto durante il caricamento (script.js, "warm"): quasi trasparenti, tolte prima che compaia la parola */
+.warm { position: fixed; inset: 0; z-index: 120; pointer-events: none; }
+.warm > .contact-btn { opacity: .01; pointer-events: none; }
+.warm > .nav { display: block; height: 72px; opacity: 1 !important; }
+.warm > .nav::before { opacity: .01; transition: none; }
+.warm > .contact-btn { position: absolute; left: 10px; top: 120px; width: min(80vw, 480px); height: 160px; }
