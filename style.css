@@ -1278,7 +1278,8 @@ html.slime .nav nav a.nav-cta:hover { color: var(--hot); box-shadow: none; }
 .vf-card img { aspect-ratio: 800 / 1110; object-position: 50% 0; }
 /* le cornici hanno le stesse proporzioni delle schermate, così non si taglia niente */
 html.motion .works { --cw: max(200px, min(27vw, 390px, 72vh - 260px)); --ch: calc(var(--cw) * 1.3875); }
-@media (max-width: 860px) { html.motion .works { --cw: min(68vw, 300px, 34svh); } }
+/* telefono: schermetti piccoli e distanziati, cosi dietro si legge la sagoma di slime */
+@media (max-width: 860px) { html.motion .works { --cw: min(52vw, 256px, 29svh); } html.motion .vf-track { gap: min(13vw, 56px); } }
 html.motion .vf-biz { margin: 0; font-family: var(--pf); font-weight: var(--pw); color: var(--pn); font-size: clamp(30px, 2.7vw, 44px); line-height: 1; }
 @media (min-width: 861px) {
   html.motion .vf-side { pointer-events: none; }

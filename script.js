@@ -484,7 +484,7 @@ if (mailBtn) {
     const SITE = 5, SITE_BLUE = [108, 123, 217];
     // per ognuno: grandezza (1 = altezza dello schermo), quanto è girato di lato, in avanti e sul piano (radianti), quanto sta più in basso, quanto dondola
     const POSE = small
-      ? [[0.56, 0.08, -0.35, -0.90, 0, 0.7], [0.68, 0.45, 0.30, 0.06, 0, 1], [0.62, -0.14, 0.22, 0.03, -0.085, 0.6], [0.66, 0.72, 0.12, 1.00, 0, 0.7], [0.63, 0.20, 0.42, 0.06, -0.055, 1], [0.42, -0.50, 0.30, 0.12, 0, 0.6]]
+      ? [[0.56, 0.08, -0.35, -0.90, 0, 0.7], [0.68, 0.45, 0.30, 0.06, 0, 1], [0.64, -0.14, 0.22, 0.03, -0.080, 0.6], [0.67, 0.42, 0.12, 0.92, 0, 0.7], [0.72, 0.20, 0.42, 0.06, -0.050, 1], [0.42, -0.50, 0.30, 0.12, 0, 0.6]]
       : [[0.90, 0.14, -0.38, 0, 0, 0.8], [1.02, 0.45, 0.30, 0.06, 0, 1], [1.03, -0.16, 0.20, 0.03, -0.03, 0.6], [0.98, 0.62, 0.20, 0.44, 0, 0.7], [0.95, 0.20, 0.42, 0.08, -0.03, 1], [0.80, -0.50, 0.30, 0.12, 0, 0.6]];
     // sides = definizione minima e massima degli oggetti, sharp = pixel dello sfondo se la scheda grafica è veloce (la misura slime.js)
     const icons = { thrift: small ? 24 : 0, side: small ? 256 : 480, sides: small ? [256, 640] : [448, 1088], sharp: small ? 9e5 : 2.1e6, at: new Float32Array(4), morph: new Float32Array(3), spinA: new Float32Array(9), spinB: new Float32Array(9), act: new Float32Array(2), tint: new Float32Array(3), tint2: new Float32Array(3), jelly: 0, melt: 1, ready: false };
@@ -507,7 +507,9 @@ if (mailBtn) {
       const list = shows.getBoundingClientRect(), text = words.getBoundingClientRect(), end = list.bottom / h, mid = (small ? wordsTop.getBoundingClientRect().top + wordsEnd.getBoundingClientRect().bottom : text.top + text.bottom) / 2 / h; // dove finiscono gli esempi, e a che altezza sono le parole del lavoro vero
       // l'oggetto di questo punto della pagina: cambia insieme alle foto e finisce prima di loro, così quando la foto arriva al centro lui è già pronto
       const slide = able ? slime.at() : 0, whole = Math.min(SITE - 2, Math.floor(slide));
-      const goal = whole + clamp(0, 1, (slide - whole - 0.14) / 0.56), helm = clamp(0, 1, (0.94 - end) / 0.34);
+      const [off, y, tall, gap] = able ? slime.spot() : [0, h * 0.48, h * 0.47, 1], ref = small ? tall / 0.385 : h; // telefono: misure prese dalla foto, non dallo schermo (la barra del browser lo cambia)
+      // telefono: la pagina non si ferma sugli esempi. L'oggetto resta quello della foto finché la foto si vede, e lascia il posto all'elmetto solo quando è uscita in alto
+      const goal = whole + clamp(0, 1, (slide - whole - 0.14) / 0.56), helm = small ? clamp(0, 1, (-0.1 - (list.top + y) / h) / 0.16) : clamp(0, 1, (0.94 - end) / 0.34);
       // aim = quanto deve essere formato qui: l'elmetto si scioglie man mano che le sue parole escono in alto. Lo segue con calma, mai a scatti
       const aim = able && into > (turn.on ? 0.86 : 0.8) ? clamp(0, 1, (mid - 0.08) / 0.36) : 0;
       turn.on = aim > 0.02;
@@ -521,9 +523,10 @@ if (mailBtn) {
       // Se si sfoglia in fretta e resta indietro di più di un posto, corre: così dietro alla foto c'è sempre il suo
       const base = Math.round(turn.pos), whole2 = Math.abs(turn.pos - base) < 0.04 && (helm >= 1 || Math.round(goal) === base); // con la foto ancora in vista, prima raggiunge il suo
       if (turn.site >= 0.999) { turn.pos = goal; turn.rush = 0; } // coperto del tutto dall'elmetto: sotto può già esserci quello giusto
-      const top2 = 2.2 + 3 * Math.max(0, Math.abs(goal - turn.pos) - 1), to2 = turn.site > 0.001 ? base : helm >= 1 ? Math.round(turn.pos + turn.rush * 0.1) : helm > 0 ? Math.round(goal) : goal;
+      const pull = small ? 190 : 100, brake = small ? 27 : 20; // col dito la foto scatta in fretta: l'oggetto deve starle dietro
+      const top2 = (small ? 3.6 : 2.2) + 3 * Math.max(0, Math.abs(goal - turn.pos) - 1), to2 = turn.site > 0.001 ? base : helm >= 1 ? Math.round(turn.pos + turn.rush * 0.1) : helm > 0 ? Math.round(goal) : goal;
       for (let i = 0; i < 3; i++) {
-        turn.rush += ((to2 - turn.pos) * 100 - turn.rush * 20) * slow; turn.rush = clamp(-top2, top2, turn.rush); turn.pos = clamp(0, SITE - 1, turn.pos + turn.rush * slow);
+        turn.rush += ((to2 - turn.pos) * pull - turn.rush * brake) * slow; turn.rush = clamp(-top2, top2, turn.rush); turn.pos = clamp(0, SITE - 1, turn.pos + turn.rush * slow);
         turn.bend += (((whole2 || turn.site > 0.001 ? helm : 0) - turn.site) * 100 - turn.bend * 20) * slow; turn.bend = clamp(-2.2, 2.2, turn.bend); turn.site = clamp(0, 1, turn.site + turn.bend * slow);
       }
       if (helm <= 0 && turn.site < 0.002) turn.site = turn.bend = 0;
@@ -534,16 +537,19 @@ if (mailBtn) {
       if (turn.sum >= 1) turn.pace = Math.min(0, turn.pace);
       const from = hat ? Math.round(turn.pos) : Math.min(SITE - 2, Math.floor(turn.pos)), to = hat ? SITE : from + 1;
       // va dietro alla foto come gelatina tirata da un elastico: resta indietro, si piega e poi si riassesta
-      const [off, y] = slime.spot(), s = Math.min(0.05, dt / 1000) / 3;
-      for (let i = 0; i < 3; i++) { turn.v += ((off / px * 0.45 - turn.x) * 38 - turn.v * 9) * s; turn.x += turn.v * s; }
-      const k = ramp(hat ? turn.site : turn.pos - from), hump = Math.sin(Math.PI * k), pose = (j) => POSE[from][j] + (POSE[to][j] - POSE[from][j]) * k;
+      // telefono: vicino al centro sta attaccato alla foto, a metà strada tra due foto è di nuovo al centro: così passa alla successiva senza salti
+      const s = Math.min(0.05, dt / 1000) / 3, aimX = small ? Math.sin(Math.PI * 2 * off / gap) * gap / (Math.PI * 2) : off * 0.45, taut = small ? 170 : 38, damp = small ? 24 : 9;
+      for (let i = 0; i < 3; i++) { turn.v += ((aimX / px - turn.x) * taut - turn.v * damp) * s; turn.x += turn.v * s; }
+      // telefono, tra esempi ed elmetto: il primo si stringe dietro alla sua foto, il secondo cresce dietro alle sue parole. Niente viaggi sopra lo schermo
+      const raw = ramp(hat ? turn.site : turn.pos - from), swap = small && hat, k = swap ? (raw < 0.5 ? 0 : 1) : raw, shrink = swap ? silk(Math.abs(raw * 2 - 1)) : 1;
+      const hump = Math.sin(Math.PI * k), high = (j) => (j === SITE ? h : ref), pose = (j) => POSE[from][j] * high(from) + (POSE[to][j] * high(to) - POSE[from][j] * high(from)) * k; // in pixel
       // casa di ognuno: gli esempi al centro dello schermo, l'elmetto bloccato dietro alle sue parole (si muove solo insieme a loro)
       const s1 = to === SITE ? k : 0, melt = 1 - silk((turn.sum - 0.46) / 0.54);
       const homeX = w / 2 + ((small ? w * 0.6 : text.left + text.width * 0.52) - w / 2) * s1, above = Math.max(0, list.top / h);
       // solo risalendo alla prima pagina scende con gli esempi, così non copre il titolo; vicino al bordo rallenta, e si vede dividersi
-      const away = above > 0.2 ? 0.2 + 0.35 * (above - 0.2) + 0.065 * (1 - Math.exp(-(above - 0.2) / 0.1)) : above, homeY = (y + away * h) * (1 - s1) + mid * h * s1, sway = 0.012 - 0.008 * s1;
-      const x = homeX / px + turn.x * (1 - s1) + sway * Math.sin(t * 0.55), top = (homeY + pose(4) * h) / px + sway * Math.sin(t * 0.72 + 1);
-      turn.ux = x; turn.uy = top; turn.size = h / px * pose(0) * (1 - 0.05 * hump + 0.018 * Math.sin(t * 1.1)) * thump;
+      const away = above > 0.2 ? 0.2 + 0.35 * (above - 0.2) + 0.065 * (1 - Math.exp(-(above - 0.2) / 0.1)) : above, homeY = (y + (small ? list.top : away * h)) * (1 - s1) + mid * h * s1, sway = small ? 0.004 : 0.012 - 0.008 * s1;
+      const x = homeX / px + turn.x * (1 - s1) + sway * Math.sin(t * 0.55), top = (homeY + pose(4)) / px + sway * Math.sin(t * 0.72 + 1);
+      turn.ux = x; turn.uy = top; turn.size = pose(0) / px * shrink * (1 - 0.05 * hump + 0.018 * Math.sin(t * 1.1)) * thump;
       icons.at.set([x, top, turn.size * silk((turn.sum - 0.35) / 0.27), clamp(-0.14, 0.14, turn.v * 0.16)]);
       icons.morph.set([from, to, k]); icons.melt = melt; icons.clear = to === SITE ? clamp(0, 1, k * 2 - 1) : 0; // clear = l'elmetto lascia vedere la parete dietro
       icons.jelly = 0.003 + 0.010 * Math.max(hump, melt) + Math.min(0.008, Math.abs(turn.v) * 0.016);
@@ -625,7 +631,7 @@ if (mailBtn) {
     let stuck = false;
     const stick = () => {
       if (finePointer) return;
-      const on = (turn.site > 0.5 && turn.sum > 0.67) || (sign.sum > 0.6 && born <= 0);
+      const on = ((small || turn.site > 0.5) && turn.sum > 0.67) || (sign.sum > 0.6 && born <= 0);
       if (on !== stuck) { stuck = on; view.classList.toggle("stuck", on); if (!on) view.style.transform = ""; }
       if (on) view.style.transform = `translate3d(0, ${clamp(0, flow.offsetHeight - view.offsetHeight, -flow.getBoundingClientRect().top)}px, 0)`;
     };
@@ -1127,7 +1133,8 @@ if (mailBtn) {
     // a che foto siamo, con le vie di mezzo (1,5 = a metà tra la seconda e la terza)
     slime.at = () => gsap.utils.clamp(0, N - 1, (M.W / 2 - gsap.getProperty(track, "x") - M.x[0]) / M.step);
     // dov'è la foto dell'attività, in pixel: quanto è lontana dal centro in orizzontale, e a che altezza. La sagoma le sta dietro
-    slime.spot = () => [M.x[slime.now()] + gsap.getProperty(track, "x") - M.W / 2, M.y];
+    // (poi l'altezza della foto e la distanza tra una foto e l'altra)
+    slime.spot = () => [M.x[slime.now()] + gsap.getProperty(track, "x") - M.W / 2, M.y, M.h, M.step];
     slime.main = main;
     slime.tone = () => main[slime.now()]; // un colore solo per attività
 
