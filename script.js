@@ -487,7 +487,7 @@ if (mailBtn) {
       ? [[0.56, 0.08, -0.35, -0.90, 0, 0.7], [0.68, 0.45, 0.30, 0.06, 0, 1], [0.64, -0.14, 0.22, 0.03, -0.080, 0.6], [0.67, 0.42, 0.12, 0.92, 0, 0.7], [0.72, 0.20, 0.42, 0.06, -0.050, 1], [0.42, -0.50, 0.30, 0.12, 0, 0.6]]
       : [[0.90, 0.14, -0.38, 0, 0, 0.8], [1.02, 0.45, 0.30, 0.06, 0, 1], [1.03, -0.16, 0.20, 0.03, -0.03, 0.6], [0.98, 0.62, 0.20, 0.44, 0, 0.7], [0.95, 0.20, 0.42, 0.08, -0.03, 1], [0.80, -0.50, 0.30, 0.12, 0, 0.6]];
     // sides = definizione minima e massima degli oggetti, sharp = pixel dello sfondo se la scheda grafica è veloce (la misura slime.js)
-    const icons = { thrift: small ? 24 : 0, side: small ? 256 : 480, sides: small ? [256, 640] : [448, 1088], sharp: small ? 9e5 : 2.1e6, at: new Float32Array(4), morph: new Float32Array(3), spinA: new Float32Array(9), spinB: new Float32Array(9), act: new Float32Array(2), tint: new Float32Array(3), tint2: new Float32Array(3), jelly: 0, melt: 1, ready: false };
+    const icons = { thrift: small ? 24 : 0, side: small ? 256 : 480, sides: small ? [256, 640] : [448, 1088], sharp: small ? 9e5 : 2.1e6, at: new Float32Array(4), at2: new Float32Array(4), morph: [0, 1], spinA: new Float32Array(9), spinB: new Float32Array(9), act: new Float32Array(2), tint: new Float32Array(3), tint2: new Float32Array(3), jelly: 0, melt: 1, ready: false };
     const spin = (out, y, x, z) => {
       const a = Math.cos(y), b = Math.sin(y), c = Math.cos(x), d = Math.sin(x), e = Math.cos(z), f = Math.sin(z);
       out.set([e * a - f * d * b, -f * c, e * b + f * d * a, f * a + e * d * b, e * c, f * b - e * d * a, -c * b, d, c * a]);
@@ -496,69 +496,59 @@ if (mailBtn) {
     const silk = (v) => { const q = clamp(0, 1, v); return q * q * q * (q * (6 * q - 15) + 10); }; // parte e arriva ancora più piano di ramp
     const follow = (aim, sum) => aim >= 1 ? 1 / BORN : aim <= 0 ? -1 / GONE : clamp(-1 / GONE, 1 / BORN, (aim - sum) * 2); // a che velocità formarsi o sciogliersi
     // sum = quanto le gocce si sono unite: 0 sparse sullo schermo, a metà una palla di gelatina, 1 l'oggetto finito. Va avanti e indietro a tempo, sulla stessa strada
-    // site = quanto l'oggetto è diventato elmetto (0-1): ci arriva da qualunque esempio, senza passare dagli altri. bend = a che velocità
-    // pos = quale esempio si vede (0 pizza ... 4 calice; 0,5 = a metà tra pizza e dente), rush = a che velocità cambia, near = il più vicino
-    // x, v = di quanto è spostata dal centro e a che velocità; ux, uy, size = centro e grandezza
-    const turn = { pos: 0, rush: 0, site: 0, bend: 0, near: 0, sum: 0, pace: 0, on: false, x: 0, v: 0, ux: 0, uy: 0, size: 0 };
+    // site = quanto si vede l'elmetto (0-1), near = l'oggetto più vicino, x e v = dove sono le foto e a che velocità passano
+    // ux, uy, size = centro e grandezza dell'oggetto da cui escono (o in cui entrano) le gocce
+    const turn = { site: 0, near: 0, sum: 0, pace: 0, on: false, x: null, v: 0, ux: 0, uy: 0, size: 0 };
+    // PC: gli oggetti si girano un po' verso la freccia, e i pezzi dell'esplosione la scansano. x, y = freccia (0-1), tx, ty = lei con un filo di ritardo
+    const tip = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, on: false };
+    addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; tip.x = e.clientX / innerWidth; tip.y = e.clientY / innerHeight; tip.on = true; }, { passive: true });
     // colori degli oggetti: rosso, azzurro, rosato, giallo, verde e blu, ma morbidi, della stessa famiglia delle gocce della prima pagina
     const SOFT = [[214, 98, 72], [104, 160, 196], [226, 150, 166], [220, 186, 104], [136, 168, 124], SITE_BLUE], hue = (n) => SOFT[n];
     const moveIcons = (t, dt, into, thump) => {
       const w = view.clientWidth, h = view.clientHeight, px = Math.sqrt(w * h), able = icons.ready && slime.spot;
       const list = shows.getBoundingClientRect(), text = words.getBoundingClientRect(), end = list.bottom / h, mid = (small ? wordsTop.getBoundingClientRect().top + wordsEnd.getBoundingClientRect().bottom : text.top + text.bottom) / 2 / h; // dove finiscono gli esempi, e a che altezza sono le parole del lavoro vero
-      // l'oggetto di questo punto della pagina: cambia insieme alle foto e finisce prima di loro, così quando la foto arriva al centro lui è già pronto
-      const slide = able ? slime.at() : 0, whole = Math.min(SITE - 2, Math.floor(slide));
-      const [off, y, tall, gap] = able ? slime.spot() : [0, h * 0.48, h * 0.47, 1], ref = small ? tall / 0.385 : h; // telefono: misure prese dalla foto, non dallo schermo (la barra del browser lo cambia)
-      // telefono: la pagina non si ferma sugli esempi. L'oggetto resta quello della foto finché la foto si vede, e lascia il posto all'elmetto solo quando è uscita in alto
-      const goal = whole + clamp(0, 1, (slide - whole - 0.14) / 0.56), helm = small ? clamp(0, 1, (-0.1 - (list.top + y) / h) / 0.16) : clamp(0, 1, (0.94 - end) / 0.34);
+      // ogni oggetto è bloccato dietro alla sua foto: la segue di lato e in verticale, e cresce man mano che lei arriva al centro
+      const slide = able ? slime.at() : 0, near = Math.round(slide);
+      const [y, tall, gap] = able ? slime.spot() : [h * 0.48, h * 0.47, 1], ref = small ? tall / 0.385 : h; // telefono: misure prese dalla foto, non dallo schermo (la barra del browser lo cambia)
+      // l'elmetto cresce dietro alle sue parole mentre salgono, solo quando le foto si sono fermate: gli oggetti disegnati insieme sono al massimo due
+      const helm = Math.abs(slide - near) < 0.02 || end < 0.3 ? ramp((1.12 - mid) / 0.42) : 0;
       // aim = quanto deve essere formato qui: l'elmetto si scioglie man mano che le sue parole escono in alto. Lo segue con calma, mai a scatti
       const aim = able && into > (turn.on ? 0.86 : 0.8) ? clamp(0, 1, (mid - 0.08) / 0.36) : 0;
       turn.on = aim > 0.02;
       const step = Math.min(50, dt) / 1000;
       turn.pace += (follow(aim, turn.sum) - turn.pace) * (1 - Math.exp(-step * 5)); // se si cambia idea a metà, rallenta e torna indietro: mai uno scatto
       turn.sum = clamp(0, 1, turn.sum + turn.pace * step);
-      if (turn.sum < 0.15) { turn.pos = goal; turn.site = helm; turn.rush = turn.bend = 0; } // ancora solo gocce: può nascere direttamente quello giusto
-      // segue le foto con una molla morbida e una velocità massima: pronto in tempo, ma mai uno scatto
-      const slow = Math.min(0.05, dt / 1000) / 3;
-      // un oggetto alla volta: finché c'è un po' di elmetto l'esempio sotto non cambia, e l'elmetto parte solo da un esempio intero.
-      // Se si sfoglia in fretta e resta indietro di più di un posto, corre: così dietro alla foto c'è sempre il suo
-      const base = Math.round(turn.pos), whole2 = Math.abs(turn.pos - base) < 0.04 && (helm >= 1 || Math.round(goal) === base); // con la foto ancora in vista, prima raggiunge il suo
-      if (turn.site >= 0.999) { turn.pos = goal; turn.rush = 0; } // coperto del tutto dall'elmetto: sotto può già esserci quello giusto
-      const pull = small ? 190 : 100, brake = small ? 27 : 20; // col dito la foto scatta in fretta: l'oggetto deve starle dietro
-      const top2 = (small ? 3.6 : 2.2) + 3 * Math.max(0, Math.abs(goal - turn.pos) - 1), to2 = turn.site > 0.001 ? base : helm >= 1 ? Math.round(turn.pos + turn.rush * 0.1) : helm > 0 ? Math.round(goal) : goal;
-      for (let i = 0; i < 3; i++) {
-        turn.rush += ((to2 - turn.pos) * pull - turn.rush * brake) * slow; turn.rush = clamp(-top2, top2, turn.rush); turn.pos = clamp(0, SITE - 1, turn.pos + turn.rush * slow);
-        turn.bend += (((whole2 || turn.site > 0.001 ? helm : 0) - turn.site) * 100 - turn.bend * 20) * slow; turn.bend = clamp(-2.2, 2.2, turn.bend); turn.site = clamp(0, 1, turn.site + turn.bend * slow);
-      }
-      if (helm <= 0 && turn.site < 0.002) turn.site = turn.bend = 0;
-      if (helm >= 1 && turn.site > 0.998) { turn.site = 1; turn.bend = 0; }
+      turn.site = turn.sum < 0.15 ? helm : turn.site + (helm - turn.site) * (1 - Math.exp(-step * 9)); // ancora solo gocce: può nascere direttamente quello giusto
+      if (Math.abs(helm - turn.site) < 0.003) turn.site = helm;
       const hat = turn.site > 0;
-      turn.near = turn.site > 0.5 ? SITE : Math.round(turn.pos);
-      if (turn.sum <= 0) { turn.pace = Math.max(0, turn.pace); turn.x = turn.v = 0; icons.at.fill(0); return; }
+      turn.near = turn.site > 0.5 ? SITE : near;
+      if (turn.sum <= 0) { turn.pace = Math.max(0, turn.pace); turn.x = null; turn.v = 0; icons.at.fill(0); icons.at2.fill(0); return; }
       if (turn.sum >= 1) turn.pace = Math.min(0, turn.pace);
-      const from = hat ? Math.round(turn.pos) : Math.min(SITE - 2, Math.floor(turn.pos)), to = hat ? SITE : from + 1;
-      // va dietro alla foto come gelatina tirata da un elastico: resta indietro, si piega e poi si riassesta
-      // telefono: vicino al centro sta attaccato alla foto, a metà strada tra due foto è di nuovo al centro: così passa alla successiva senza salti
-      const s = Math.min(0.05, dt / 1000) / 3, aimX = small ? Math.sin(Math.PI * 2 * off / gap) * gap / (Math.PI * 2) : off * 0.45, taut = small ? 170 : 38, damp = small ? 24 : 9;
-      for (let i = 0; i < 3; i++) { turn.v += ((aimX / px - turn.x) * taut - turn.v * damp) * s; turn.x += turn.v * s; }
-      // telefono, tra esempi ed elmetto: il primo si stringe dietro alla sua foto, il secondo cresce dietro alle sue parole. Niente viaggi sopra lo schermo
-      const raw = ramp(hat ? turn.site : turn.pos - from), swap = small && hat, k = swap ? (raw < 0.5 ? 0 : 1) : raw, shrink = swap ? silk(Math.abs(raw * 2 - 1)) : 1;
-      const hump = Math.sin(Math.PI * k), high = (j) => (j === SITE ? h : ref), pose = (j) => POSE[from][j] * high(from) + (POSE[to][j] * high(to) - POSE[from][j] * high(from)) * k; // in pixel
-      // casa di ognuno: gli esempi al centro dello schermo, l'elmetto bloccato dietro alle sue parole (si muove solo insieme a loro)
-      const s1 = to === SITE ? k : 0, melt = 1 - silk((turn.sum - 0.46) / 0.54);
-      const homeX = w / 2 + ((small ? w * 0.6 : text.left + text.width * 0.52) - w / 2) * s1, above = Math.max(0, list.top / h);
-      // solo risalendo alla prima pagina scende con gli esempi, così non copre il titolo; vicino al bordo rallenta, e si vede dividersi
-      const away = above > 0.2 ? 0.2 + 0.35 * (above - 0.2) + 0.065 * (1 - Math.exp(-(above - 0.2) / 0.1)) : above, homeY = (y + (small ? list.top : away * h)) * (1 - s1) + mid * h * s1, sway = small ? 0.004 : 0.012 - 0.008 * s1;
-      const x = homeX / px + turn.x * (1 - s1) + sway * Math.sin(t * 0.55), top = (homeY + pose(4)) / px + sway * Math.sin(t * 0.72 + 1);
-      turn.ux = x; turn.uy = top; turn.size = pose(0) / px * shrink * (1 - 0.05 * hump + 0.018 * Math.sin(t * 1.1)) * thump;
-      icons.at.set([x, top, turn.size * silk((turn.sum - 0.35) / 0.27), clamp(-0.14, 0.14, turn.v * 0.16)]);
-      icons.morph.set([from, to, k]); icons.melt = melt; icons.clear = to === SITE ? clamp(0, 1, k * 2 - 1) : 0; // clear = l'elmetto lascia vedere la parete dietro
-      icons.jelly = 0.003 + 0.010 * Math.max(hump, melt) + Math.min(0.008, Math.abs(turn.v) * 0.016);
-      // gira piano su se stesso; mentre cambia forma i due oggetti girano appena nello stesso verso, così il passaggio sembra una cosa sola
-      const yaw = 0.30 * Math.sin(t * 0.5) + clamp(-0.4, 0.4, turn.v * 0.5), nod = 0.09 * Math.sin(t * 0.67 + 1), roll = 0.05 * Math.sin(t * 0.43 + 2);
-      [[icons.spinA, POSE[from], k * 0.7], [icons.spinB, POSE[to], (k - 1) * 0.7]].forEach(([m, q, more]) => spin(m, q[1] + yaw * q[5] + more, q[2] + nod, q[3] + roll));
+      const from = hat ? near : Math.min(SITE - 2, Math.floor(slide)), to = hat ? SITE : from + 1;
+      // la posizione è sempre quella della foto; la velocità serve solo a farli inclinare e tremare quando passano
+      const run = -slide * gap / px, speed = turn.x === null ? 0 : clamp(-2, 2, (run - turn.x) / Math.max(0.004, dt / 1000));
+      turn.x = run; turn.v += (speed - turn.v) * (1 - Math.exp(-step * 7));
+      const melt = 1 - silk((turn.sum - 0.46) / 0.54), born3 = silk((turn.sum - 0.35) / 0.27), pulse = (1 + 0.012 * Math.sin(t * 1.1)) * thump;
+      // risalendo alla prima pagina, mentre si scioglie in gocce, resta un po' indietro: così si vede dividersi
+      const above = Math.max(0, list.top / h), away = above > 0.2 ? 0.2 + 0.35 * (above - 0.2) + 0.065 * (1 - Math.exp(-(above - 0.2) / 0.1)) : above;
+      const deck = y + (small ? list.top : list.top + (away - above) * h * melt);
+      const put = (out, j) => {
+        const helmet = j === SITE, far = Math.abs(j - slide), base = POSE[j][0] * (helmet ? h : ref) / px * pulse * (helmet ? turn.site : ramp((1 - far) / 0.85));
+        const x = helmet ? (small ? w * 0.6 : text.left + text.width * 0.52) : w / 2 + (j - slide) * gap;
+        out[0] = x / px; out[1] = ((helmet ? mid * h : deck) + POSE[j][4] * (helmet ? h : ref)) / px; out[2] = base * born3; out[3] = helmet ? 0 : clamp(-0.12, 0.12, turn.v * 0.10);
+        return base;
+      };
+      const sizeA = put(icons.at, from), sizeB = put(icons.at2, to), k = hat ? turn.site : sizeB / (sizeA + sizeB || 1);
+      turn.ux = icons.at[0] + (icons.at2[0] - icons.at[0]) * k; turn.uy = icons.at[1] + (icons.at2[1] - icons.at[1]) * k; turn.size = sizeA + (sizeB - sizeA) * k;
+      icons.morph = [from, to]; icons.melt = melt; icons.clear = hat ? 1 : 0; // clear = l'elmetto lascia vedere la parete dietro
+      icons.jelly = 0.003 + 0.010 * melt + Math.min(0.012, Math.abs(turn.v) * 0.010);
+      // girano piano su se stessi, e un po' verso la freccia
+      const lean = 1 - Math.exp(-step * 4); tip.tx += (tip.x - tip.tx) * lean; tip.ty += (tip.y - tip.ty) * lean;
+      const yaw = 0.30 * Math.sin(t * 0.5) + clamp(-0.4, 0.4, turn.v * 0.3), nod = 0.09 * Math.sin(t * 0.67 + 1) + (tip.ty - 0.5) * 0.5, roll = 0.05 * Math.sin(t * 0.43 + 2);
+      [[icons.spinA, POSE[from]], [icons.spinB, POSE[to]]].forEach(([m, q]) => spin(m, q[1] + yaw * q[5] + (tip.tx - 0.5) * 0.8, q[2] + nod, q[3] + roll));
       icons.act.set([0.24 + 0.10 * Math.sin(t * 0.9), 0.09 * Math.sin(t * 1.7) + clamp(-0.25, 0.25, turn.v * 0.3)]); // la fetta va e viene, il vino oscilla
       const a = hue(from), b = hue(to);
-      for (let j = 0; j < 3; j++) { icons.tint[j] = a[j] / 255; icons.tint2[j] = b[j] / 255; } // il colore nuovo sale dal basso come un liquido: niente grigi in mezzo
+      for (let j = 0; j < 3; j++) { icons.tint[j] = a[j] / 255; icons.tint2[j] = b[j] / 255; }
     };
     const loose = () => 1 - ramp((turn.sum - 0.5) / 0.16); // quanto si vedono le gocce: dentro l'oggetto finito non servono più
     // una goccia si stacca o rientra: ognuna esce dalla palla dalla parte della sua casa, un attimo dopo la precedente
@@ -570,46 +560,50 @@ if (mailBtn) {
       b.r += (turn.size * 0.17 - b.r) * pull;
     };
     /* "Crick" di gelatina dietro a "Ciao, sono Cristian.": la stessa parola del caricamento. Alcune gocce ci entrano e diventano le lettere,
-       alcune restano bollicine lì attorno, le altre continuano a girare. È bloccata dietro al titolo: si forma e si scioglie man mano che si scorre */
+       alcune restano bollicine lì attorno, le altre continuano a girare. È bloccata dietro al titolo. Scendendo esplode: i pezzi schizzano fuori
+       e si tuffano nelle gocce della sezione dopo. L'esplosione la comanda lo scroll, avanti e indietro: risalendo la scritta si ricompone */
     const plasma = lava || { text: "Crick", font: "italic 400 $ 'Instrument Serif'", size: (w, h) => Math.min(w * 0.42, h * 0.46), on: 0, swell: -0.05, shake: 0, zoom: 1 };
-    const hello = $("#chi-sono .about-text"), sign = { sum: 0, pace: 0, sink: false }; // sink = si sta sciogliendo verso l'alto (altra strada rispetto a quando nasce)
+    const hello = $("#chi-sono .about-text"), sign = { sum: 0, pace: 0, boom: 0 }; // sum = quanto è formata, boom = a che punto è l'esplosione (0 intera, 1 tutti i pezzi arrivati)
+    const land = () => bits.forEach((b) => { if (b.fly) { b.fly = false; b.a = 1; b.off = true; b.c = [...ORANGE]; } });
     const moveSign = (t, dt) => {
       if (!plasma.len || (lava && lava.live !== false)) return;
       const w = view.clientWidth, h = view.clientHeight, px = Math.sqrt(w * h), r = hello.getBoundingClientRect(), at = (r.top + r.bottom) / 2 / h, step = Math.min(50, dt) / 1000;
-      const aim = Math.min(clamp(0, 1, ((small ? 1.12 : 1.06) - at) / 0.3), clamp(0, 1, small ? (at + 0.26) / 0.4 : (at + 0.12) / 0.46)); // il testo sale dal basso: si forma; quasi uscito in alto: si scioglie
-      if (sign.sum >= 1) sign.sink = at < 0.5; else if (sign.sum <= 0) sign.sink = at < 0.2;
-      const want = follow(aim, sign.sum); // scendendo si scioglie con molta calma; nei contatti si sbriga, per lasciare il posto ai loghi
-      sign.pace += (want * (born > 0 ? 1.8 : sign.sink && want < 0 ? 0.5 : 1.3) - sign.pace) * (1 - Math.exp(-step * 5));
+      const aim = clamp(0, 1, ((small ? 1.12 : 1.06) - at) / 0.3); // il testo sale dal basso: si forma
+      const burst = clamp(0, 1, ((small ? 0.42 : 0.47) - at) / 0.62); // poi, salendo ancora, esplode
+      sign.boom += (burst - sign.boom) * (1 - Math.exp(-step * 9)); if (Math.abs(burst - sign.boom) < 0.002) sign.boom = burst;
+      sign.pace += (follow(aim, sign.sum) * 1.3 - sign.pace) * (1 - Math.exp(-step * 5));
       sign.sum = clamp(0, 1, sign.sum + sign.pace * step);
       if (sign.sum <= 0 || sign.sum >= 1) sign.pace = 0;
-      if (sign.sum <= 0) { plasma.on = 0; return; }
-      const s = sign.sum, wide = Math.min(w * (small ? 0.94 : 0.52), h * 1.2) / px, up = silk((s - 0.4) / 0.6), q = 1 - s;
+      if (sign.boom >= 1) sign.sum = 1; // già oltre: risalendo la scritta è pronta a ricomporsi
+      if (sign.sum <= 0 || sign.boom >= 1) { plasma.on = 0; land(); return; }
+      const s = sign.sum, wide = Math.min(w * (small ? 0.94 : 0.52), h * 1.2) / px, up = silk((s - 0.4) / 0.6), e = sign.boom;
       const cx = small ? w / 2 : Math.min(Math.max(r.left + r.width / 2, r.left + wide * px * 0.5 - 36), w - wide * px * 0.54), cy = at * h, kx = Math.sqrt(w / h);
       plasma.cx = cx; plasma.cy = cy; plasma.zoom = wide / plasma.len; plasma.per = plasma.zoom / wide;
-      if (sign.sink) {
-        // si scioglie: prima le lettere si gonfiano e si appiccicano, poi colano verso il basso, infine si ritirano in cinque goccioloni che si staccano
-        const fat = silk(q / 0.42);
-        plasma.on = q < 0.8 ? 1 : 0; plasma.glow = 0.5 * (1 - silk(q / 0.75));
-        plasma.swell = 0.003 + 0.017 * fat; plasma.shake = 0.16 + 0.34 * fat; plasma.drip = 0.10 / plasma.per * silk(q / 0.55);
-        plasma.grow = 0.48 - 0.6 * silk((q - 0.22) / 0.5);
-      } else {
-        plasma.on = s > 0.4 ? 1 : 0; plasma.glow = 0.5 * up; plasma.drip = 0;
-        plasma.grow = -0.12 + 0.6 * up; // le lettere si allargano da dentro le gocce: prima non c'è nessuna scritta
-        plasma.swell = -0.008 + 0.011 * up; plasma.shake = 0.16 + 0.3 * (1 - up);
-      }
+      // esplosione: prima le lettere si gonfiano e tremano, poi si ritirano in cinque punti da cui partono i pezzi
+      const fat = silk(e / 0.2), gone = silk((e - 0.13) / 0.15);
+      plasma.on = s > 0.4 && e < 0.29 ? 1 : 0; plasma.glow = 0.5 * up * (1 + fat); plasma.drip = 0;
+      plasma.grow = -0.12 + 0.6 * up * (1 - gone); // le lettere si allargano da dentro le gocce: prima non c'è nessuna scritta
+      plasma.swell = -0.008 + 0.011 * up + 0.016 * fat; plasma.shake = 0.16 + 0.3 * (1 - up) + 0.5 * fat;
       const boom = fx ? fx.music.level : 0; // con la musica accesa batte a tempo come le gocce: si ingrandisce, si gonfia e si accende
       plasma.zoom *= 1 + 0.035 * boom; plasma.swell += 0.005 * boom; plasma.glow = plasma.glow * (small ? 2.1 : 1.3) + 0.3 * boom * up; // sul telefono lo sfondo qui è più scuro: la scritta si accende di più
-      const ripe =Math.sin(Math.PI * clamp(0, 1, (q - 0.15) / 0.75)), fall = silk((q - 0.15) / 0.5); // goccioloni: quanto sono gonfi, quanto sono colati
+      const X = cx / px, Y = cy / px, wake = ramp((e - 0.10) / 0.14); // wake = i pezzi si gonfiano dentro le lettere, che spariscono sotto di loro
+      const hx = tip.x * kx, hy = tip.y / kx, dodge = (x, y, k) => { // la freccia sposta i pezzi in volo: ci si può giocare
+        const dx = x - hx, dy = y - hy, far = Math.hypot(dx, dy) || 1e-4, push = tip.on ? 0.13 * Math.exp(-((far / 0.14) ** 2)) * k / far : 0;
+        return [x + dx * push, y + dy * push];
+      };
+      // volo di un pezzo: da (ax, ay) schizza verso fuori, rallenta, poi si tuffa a casa (zx, zy). u = da 0 a 1; dipende solo dallo scroll, quindi torna anche indietro
+      const flight = (ax, ay, zx, zy, a, wideness, u) => {
+        const out = 1 - (1 - u) ** 3, back = silk((u - 0.2) / 0.8), ox = ax + Math.cos(a) * wideness * out, oy = ay + Math.sin(a) * wideness * 0.8 * out;
+        return dodge(ox + (zx - ox) * back, oy + (zy - oy) * back, 4 * u * (1 - u));
+      };
+      const seat = (n) => X + (n / 4 - 0.5) * wide * 0.8;
       blobs.forEach((b, i) => {
         if (b.follow) return;
-        const pull = sign.sink ? 1 - silk((q - 0.42 - (i * 5 % 9) * 0.02) / 0.42) : silk((s - i * 0.02) / 0.55), X = cx / px, Y = Math.max(cy, -0.12 * h) / px; // se il testo è già uscito, le gocce aspettano appena sopra lo schermo e scendono con calma
-        let x = b.x * kx, y = b.y / kx;
-        if (i % 2 && sign.sink) { // esce dalle lettere: gocciolone che si gonfia, cola e poi scivola via, uno alla volta
-          x += (X + ((i >> 1) / 4 - 0.5) * wide * 0.8 - x) * pull; y += (Y + wide * (0.05 + 0.03 * Math.sin(i * 2.4)) * fall - y) * pull;
-          b.r += (0.055 + 0.03 * ripe - b.r) * pull; b.a = Math.min(b.a, ramp((q - 0.14) / 0.3));
-        } else if (i % 2) { // entra nelle lettere
-          x += (X + ((i >> 1) / 4 - 0.5) * wide * 0.8 - x) * pull; y += (Y - y) * pull;
-          b.r += (0.06 - b.r) * pull; b.a = Math.min(b.a, 1 - ramp((s - 0.6) / 0.32));
+        const pull = silk((s - i * 0.02) / 0.55), u = clamp(0, 1, (e - 0.16 - (i * 5 % 9) * 0.008) / 0.76), zx = b.x * kx, zy = b.y / kx, zr = b.r;
+        let x = zx, y = zy;
+        if (i % 2) { // entra nelle lettere, e con l'esplosione ne esce
+          x += (seat(i >> 1) - x) * pull; y += (Y - y) * pull;
+          b.r += (0.06 - b.r) * pull; b.a = Math.min(b.a, Math.max(1 - ramp((s - 0.6) / 0.32), wake));
         } else if (i % 4 === 2) { // bollicina lì attorno
           const a = t * 0.12 + i * 1.05; x += (X + Math.cos(a) * wide * 0.66 - x) * pull; y += (Y + Math.sin(a) * wide * 0.46 - y) * pull; // giro largo: non copre le lettere
           b.r += (0.026 + 0.004 * i - b.r) * pull;
@@ -617,7 +611,20 @@ if (mailBtn) {
           const dx = x - X, dy = (y - Y) * 1.6, far = Math.hypot(dx, dy) || 1e-4, push = Math.max(0, wide * 0.55 + b.r * 1.5 - far) * pull / far;
           x += dx * push; y += dy * push / 1.6;
         }
+        if (u > 0) {
+          [x, y] = flight(x, y, zx, zy, i % 2 ? Math.PI * (1.12 + 0.76 * (i >> 1) / 4) + (i % 4 === 1 ? 0 : Math.PI * 0.9) : Math.atan2(y - Y, x - X), i % 2 ? 0.40 : 0.14, u);
+          b.r += (zr - b.r) * silk(u);
+        }
         b.x = x / kx; b.y = y * kx;
+      });
+      // schizzi piccoli: escono dalle lettere a raggiera e finiscono ognuno dentro una goccia della sezione dopo
+      if (e <= 0.12 || born > 0) { land(); return; }
+      bits.forEach((b, j) => {
+        if (b.ball || b.drop) return;
+        const home = blobs[1 + j * 4 % 9], a = (j + 0.5) / bits.length * Math.PI * 2, u = clamp(0, 1, (e - 0.17 - (j * 3 % 5) * 0.012) / 0.72), into = ramp((u - 0.8) / 0.2);
+        const [x, y] = flight(seat(j % 5), Y, home.x * kx, home.y / kx, a, 0.44 + 0.12 * (j % 3), u);
+        b.fly = true; b.x = x / kx; b.y = y * kx; b.c = home.c;
+        b.r = 0.022 + 0.008 * (j % 3); b.a = wake * (1 - into);
       });
     };
     let rolled = false; // si ascolta lo scorrimento invece di chiedere la posizione a ogni fotogramma: chiederla obbliga il browser a rifare i conti
@@ -631,7 +638,7 @@ if (mailBtn) {
     let stuck = false;
     const stick = () => {
       if (finePointer) return;
-      const on = ((small || turn.site > 0.5) && turn.sum > 0.67) || (sign.sum > 0.6 && born <= 0);
+      const on = ((small || turn.site > 0.5) && turn.sum > 0.67) || (sign.sum > 0.6 && sign.boom < 0.98 && born <= 0);
       if (on !== stuck) { stuck = on; view.classList.toggle("stuck", on); if (!on) view.style.transform = ""; }
       if (on) view.style.transform = `translate3d(0, ${clamp(0, flow.offsetHeight - view.offsetHeight, -flow.getBoundingClientRect().top)}px, 0)`;
     };
@@ -639,7 +646,7 @@ if (mailBtn) {
     addEventListener("scroll", () => { if (stuck && Math.abs(view.getBoundingClientRect().top) > innerHeight * 0.5) stick(); }, { passive: true });
     const opt = { pixels: small ? 5e5 : 9e5, dim: 1, icons, shape, calm: 0, logo: new Float32Array((LOGOS.length + bits.length) * 3), word: plasma,
       // mentre si scorre, elmetto e scritta si disegnano a ogni fotogramma: così restano attaccati alle parole
-      lock: () => { const moved = rolled; rolled = false; return moved && !stuck && (sign.sum > 0 || (turn.sum > 0 && turn.site > 0)); } };
+      lock: () => { const moved = rolled; rolled = false; return moved && !stuck && ((sign.sum > 0 && sign.boom < 1) || turn.sum > 0); } };
 
     /* loghi che nuotano: ognuno gira attorno al suo posto, si scansa dagli altri e resta dentro lo schermo.
        Misure in "lati": 1 = radice di (larghezza x altezza), come le grandezze delle gocce */
@@ -900,6 +907,7 @@ if (mailBtn) {
       // pezzetti nati da un clic
       bits.forEach((b, j) => {
         const o = b.ball, i = (blobs.length + j) * 3;
+        if (b.fly) { b.off = false; opt.logo[i] = opt.logo[i + 1] = opt.logo[i + 2] = 0; return; } // schizzo della scritta "Crick": lo muove moveSign
         if (b.drop) { b.off = false; b.r = Math.max(0.002, b.r * Math.max(0, 1 - place)) * thump; opt.logo[i] = -1; opt.logo[i + 1] = b.turn; opt.logo[i + 2] = b.love; return; } // goccina dello scoppio
         b.off = !o || born <= 0; if (b.off) return;
         b.x = o.x / side.x; b.y = o.y / side.y; b.r = Math.max(0.002, (o.into ? o.r : o.R) * o.size * ramp((born - 1.8) / 1.2) * thump);
@@ -1132,9 +1140,8 @@ if (mailBtn) {
     };
     // a che foto siamo, con le vie di mezzo (1,5 = a metà tra la seconda e la terza)
     slime.at = () => gsap.utils.clamp(0, N - 1, (M.W / 2 - gsap.getProperty(track, "x") - M.x[0]) / M.step);
-    // dov'è la foto dell'attività, in pixel: quanto è lontana dal centro in orizzontale, e a che altezza. La sagoma le sta dietro
-    // (poi l'altezza della foto e la distanza tra una foto e l'altra)
-    slime.spot = () => [M.x[slime.now()] + gsap.getProperty(track, "x") - M.W / 2, M.y, M.h, M.step];
+    // le foto, in pixel: a che altezza è il loro centro, quanto sono alte, quanto distano l'una dall'altra. Gli oggetti ci stanno dietro
+    slime.spot = () => [M.y, M.h, M.step];
     slime.main = main;
     slime.tone = () => main[slime.now()]; // un colore solo per attività
 

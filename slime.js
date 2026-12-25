@@ -101,19 +101,10 @@ float wdist(vec2 p) {
   return mix(mix(wtexel(i), wtexel(i + vec2(1., 0.)), h.x), mix(wtexel(i + vec2(0., 1.)), wtexel(i + vec2(1., 1.)), h.x), h.y);
 }
 vec3 wtone(float i) { return i < .5 ? vec3(.91, .44, .24) : i < 1.5 ? vec3(.85, .59, .79) : i < 2.5 ? vec3(.44, .50, .91) : vec3(.84, .69, .41); }` : ""}
-${opt.icons ? `uniform float clear; uniform vec4 icon; uniform float jelly, melt; uniform vec3 tint, tint2; uniform float turn; uniform sampler2D imap, imap2;   // icon = centro, grandezza, giro; jelly = quanto trema; imap e imap2 = i modelli 3D gia disegnati (vedi MODELS), turn = da uno all altro
+${opt.icons ? `uniform float clear; uniform vec4 icon, icon2; uniform float jelly, melt; uniform vec3 tint, tint2; uniform sampler2D imap, imap2;   // icon e icon2 = due oggetti insieme, ognuno col suo posto: centro, grandezza, giro; jelly = quanto trema; imap e imap2 = i modelli 3D gia disegnati (vedi MODELS)
+float who = 0.;   // quale dei due si sta leggendo
 uniform float grain;   // grain = quanto e grande un pixel della mappa
-// il passaggio e un onda che sale: sotto c e gia l oggetto nuovo, sopra ancora quello vecchio, e dove si toccano sono fusi. Mai una palla
-float front(vec2 v) { return v.y + (turn * 2. - 1.) * 1.02 + .035 * sin(v.x * 7. + t * 1.6) + .02 * sin(v.x * 13. - t * 1.1); }
-vec4 join(vec4 a, vec4 b, vec2 v) {
-  float w = smoothstep(-.34, .34, front(v)), x = w * (1. - w), k = clamp(w + (a.z - b.z) * 1.6 * x, 0., 1.);   // la luce la da quello che in quel punto c e davvero
-  return vec4(mix(a.xy, b.xy, k), mix(min(a.z, 1.), min(b.z, 1.), w) - .34 * x, mix(a.w, b.w, k));
-}
-vec4 pick(vec2 q, vec2 v) {
-  if (turn < .002) return texture2D(imap, q);
-  if (turn > .998) return texture2D(imap2, q);
-  return join(texture2D(imap, q), texture2D(imap2, q), v);
-}
+vec4 pick(vec2 q) { return who < .5 ? texture2D(imap, q) : texture2D(imap2, q); }
 vec4 ball(vec4 m, vec2 v) {   // melt = quanto e sciolto in palla, quando nasce dalle gocce o ci torna
   float s = melt; if (s <= 0.) return m;
   float r = length(v), R = mix(.05, .42, s), d = (m.z - .25) * .25, cut = r - mix(1.05, .36, s), b = r - mix(-.18, .42, s);
@@ -122,12 +113,12 @@ vec4 ball(vec4 m, vec2 v) {   // melt = quanto e sciolto in palla, quando nasce 
   h = max(h, k) * smoothstep(0., .5, s); vec2 n = vec2(v.x, -v.y) / max(R, r + .01);
   return vec4(mix(m.xy, n * .48 + .5, h), d * 4. + .25, mix(m.w, 1., h));
 }
-vec4 model(vec2 v) { return ball(pick(vec2(v.x, -v.y) / 1.3 + .5, v), v); }
+vec4 model(vec2 v) { return ball(pick(vec2(v.x, -v.y) / 1.3 + .5), v); }
 float crisp = 1.;   // 1 = superficie continua, 0 = bordo netto tra due pezzi: li niente riflesso, farebbe puntini
 vec3 dir3(vec4 m) { vec2 a = m.xy * 2. - 1.; return vec3(a, sqrt(max(.02, 1. - dot(a, a)))); }
 vec4 modelSoft(vec2 v) {      // come model, ma con la luce ammorbidita: niente scalini dove una parte passa davanti a un altra
-  vec2 q = vec2(v.x, -v.y) / 1.3 + .5, e = vec2(grain, -grain); vec4 m = pick(q, v);
-  vec4 a = pick(q + e.xx, v), b = pick(q + e.xy, v), c = pick(q + e.yx, v), d = pick(q + e.yy, v);
+  vec2 q = vec2(v.x, -v.y) / 1.3 + .5, e = vec2(grain, -grain); vec4 m = pick(q);
+  vec4 a = pick(q + e.xx), b = pick(q + e.xy), c = pick(q + e.yx), d = pick(q + e.yy);
   vec3 n = .25 * (dir3(a) + dir3(b) + dir3(c) + dir3(d)); float l = length(n);
   crisp = smoothstep(.955, .998, l); n /= max(l, .01);
   return ball(vec4(n.xy * .5 + .5, m.z, mix(.25 * (a.w + b.w + c.w + d.w), m.w, .3)), v);
@@ -184,8 +175,12 @@ void main() {
     }
   }` : ""}
   float ico = 0., shade = 1.; vec3 n3 = vec3(0., 0., 1.);
-  ${opt.icons ? `if (icon.z > .002) {   // l oggetto dell attivita: un altro campo di forza, cosi nasce dalle gocce
-    vec2 v = (p - icon.xy) / icon.z; float s1 = sin(icon.w), c1 = cos(icon.w);
+  float glass = 0.;   // quanto qui c e l elmetto, che lascia vedere la parete dietro
+  ${opt.icons ? `vec3 n4 = vec3(0.); float sh = 0., cr = 0.;
+  for (int j = 0; j < 2; j++) {   // gli oggetti delle attivita: altri due campi di forza, cosi nascono dalle gocce e se si toccano si fondono
+    vec4 o = j == 0 ? icon : icon2; if (o.z <= .002) continue;
+    who = float(j);
+    vec2 v = (p - o.xy) / o.z; float s1 = sin(o.w), c1 = cos(o.w), see = clear * who;
     v = vec2(c1 * v.x + s1 * v.y, c1 * v.y - s1 * v.x);
     v += jelly * vec2(sin(v.y * 7. + t * 1.5) + .5 * sin(v.y * 13. - t * 1.1), cos(v.x * 6. - t * 1.3) + .5 * cos(v.x * 12. + t));
     float far = max(abs(v.x), abs(v.y));
@@ -193,12 +188,14 @@ void main() {
       vec4 m = modelSoft(v); float d = (m.z - .25) * .25;     // d = quanto manca al bordo
       float w = .333 * exp(d < 0. ? -d * 30. : -d * 9.) * (1. - smoothstep(.08, .18, d)) * (1. - smoothstep(.55, .645, far));
       vec2 gd = vec2(model(v + vec2(.006, 0.)).z - m.z, model(v + vec2(0., .006)).z - m.z) * .25 / .006;
-      gd = vec2(c1 * gd.x - s1 * gd.y, s1 * gd.x + c1 * gd.y) / icon.z;
-      f += w; g -= w * (d < 0. ? 30. : 9.) * gd; tiny += w; col += w * mix(tint, tint2, smoothstep(-.13, .13, front(v))); ico += w;
+      gd = vec2(c1 * gd.x - s1 * gd.y, s1 * gd.x + c1 * gd.y) / o.z;
+      f += w; g -= w * (d < 0. ? 30. : 9.) * gd; tiny += w; col += w * (j == 0 ? tint : tint2); ico += w;
       vec2 a = m.xy * 2. - 1.; a = vec2(c1 * a.x + s1 * a.y, c1 * a.y - s1 * a.x);
-      n3 = vec3(a, sqrt(max(.02, 1. - dot(a, a)))); shade = mix(mix(.42, 1., m.w), .30 + 1.05 * m.w, clear);
+      n4 += w * vec3(a, sqrt(max(.02, 1. - dot(a, a)))); cr += w * crisp; glass += w * see;
+      sh += w * mix(mix(.42, 1., m.w), .30 + 1.05 * m.w, see);
     }
   }
+  if (ico > 1e-5) { n3 = normalize(n4); shade = sh / ico; crisp = cr / ico; glass /= ico; }
   f += 1e-6; ico /= f; shade = mix(1., shade, ico);` : ""}
   col /= f; g /= f; tiny = .12 * tiny / f;
   float aa = min(length(g) / unit * 1.1, .3) + 1e-4;
@@ -212,7 +209,7 @@ void main() {
   // cuore scuro e bordo acceso, come gelatina con la luce dentro
   vec3 body = col * (.20 + .26 * l + .10 * plasma + .80 * pow(max(1. - n.z, 0.), 1.6));
   ${opt.word ? "body += col * .42 * glow;" : ""}   // plasma: piu acceso delle gocce
-  float icon_on = ${opt.icons ? "step(.002, icon.z)" : "0."};
+  float icon_on = ${opt.icons ? "step(.002, max(icon.z, icon2.z))" : "0."};
   body = mix(body, col * (.30 + .80 * l + .60 * pow(max(1. - n.z, 0.), 1.6)) * shade, ico);
   ${opt.icons ? "float calmo = mix(1., crisp, ico);" : "float calmo = 1.;"}
   body += pow(s, 9.) * .16 * (col * .5 + .5) * calmo;
@@ -230,7 +227,7 @@ void main() {
   }
   if (icon_on > 0. && ico > .001) {   // gelatina trasparente: al centro si vede cosa c e dietro, verso i bordi si fa piu piena
     float rim = max(1. - n.z, 0.) * 1.0, pass = smoothstep(.15, 1., dot(n, normalize(vec3(.5, -.72, .42))));
-    body = mix(body, mix(bg, body, mix(mix(.52, .40, clear), .97, min(rim * 1.5, 1.))) + col * pass * mix(.16, .10, day) * lit + pow(s + 1e-4, 14.) * .10, ico * (1. - melt));   // finche si scioglie torna piena come le gocce
+    body = mix(body, mix(bg, body, mix(mix(.52, .40, glass), .97, min(rim * 1.5, 1.))) + col * pass * mix(.16, .10, day) * lit + pow(s + 1e-4, 14.) * .10, ico * (1. - melt));   // finche si scioglie torna piena come le gocce
   }
   if (calm > 0.) {
     // o = punto dentro la sfera, da -1 a 1. Tra due gocce che si toccano e una via di mezzo: cosi si fondono senza tagli
@@ -303,20 +300,20 @@ void main() {
       gl.uniform2f(u.view, S, 1.3); gl.uniformMatrix3fv(u.spin, false, spin); gl.uniform2fv(u.act, ic.act);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-    let turns = 0, rested = 0, was = "";
+    let rested = 0, was = "";
     const drawModel = (dt) => {
-      const { m3, maps } = M3, k = ic.morph[2], S = Math.round(ic.side * quality.k);
+      const { m3, maps } = M3, one = ic.at[2] > 0.002, two = ic.at2[2] > 0.002, S = Math.round(ic.side * quality.k);
       if (S !== M3.S) {   // il dispositivo fatica: anche le mappe diventano piu piccole
         M3.S = S;
         maps.forEach((m) => { gl.activeTexture(gl.TEXTURE1 + m.n); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, m.type, null); });
         gl.activeTexture(gl.TEXTURE0);
       }
       // telefono: a forma ferma l'oggetto gira piano, basta ridisegnarlo una volta ogni due o tre fotogrammi
-      const same = [ic.morph[0], ic.morph[1], k <= 0.002 || k >= 0.998 ? Math.round(k) : turns++, S].join(); rested += dt;
+      const same = [ic.morph[0], ic.morph[1], one, two, S].join(); rested += dt;
       if (ic.thrift && same === was && rested < ic.thrift) { gl.viewport(0, 0, W, H); return; }
       rested = 0; was = same;
-      if (k <= 0.998) paintModel(m3[ic.morph[0]], maps[0].fb, S, ic.spinA);
-      if (k >= 0.002) paintModel(m3[ic.morph[1]], maps[1].fb, S, ic.spinB);   // durante il passaggio si vedono tutti e due, fusi
+      if (one) paintModel(m3[ic.morph[0]], maps[0].fb, S, ic.spinA);
+      if (two) paintModel(m3[ic.morph[1]], maps[1].fb, S, ic.spinB);   // tra una foto e l altra si vedono tutti e due
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(U.pr);
     };
     let U = null, W = 0, H = 0, unit = 1, visible = false, blank = false;
@@ -333,7 +330,7 @@ void main() {
     };
     // il programma si prepara in disparte: la pagina non si ferma ad aspettare la scheda grafica
     const setup = async () => {
-      const P = finish(gl, await link(gl, FRAG), ["res", "unit", "t", "b", "c", "dim", "wave", "calm", "logo", "word", "glow", "wgrow", "clear", "wbox", "wts", "wrange", "wmap", "day", "used", "icon", "jelly", "melt", "tint", "tint2", "turn", "grain", "imap", "imap2"]);
+      const P = finish(gl, await link(gl, FRAG), ["res", "unit", "t", "b", "c", "dim", "wave", "calm", "logo", "word", "glow", "wgrow", "clear", "wbox", "wts", "wrange", "wmap", "day", "used", "icon", "jelly", "melt", "tint", "tint2", "icon2", "grain", "imap", "imap2"]);
       if (!P) { if (!gl.isContextLost()) cv.style.display = "none"; return false; }
       U = P.U; U.pr = P.pr; gl.useProgram(P.pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -382,7 +379,7 @@ void main() {
         gl.uniform4f(U.wbox, word.cx === undefined ? W / unit / 2 : word.cx * sc, (word.cy === undefined ? window.innerHeight / 2 : word.cy) * sc, wm[0], wm[1]);
       }
       gl.uniform1f(U.dim, opt.dim || 1); gl.uniform1f(U.day, day.v); gl.uniform1f(U.calm, opt.calm || 0); if (opt.logo) gl.uniform3fv(U.logo, logos); gl.uniform1f(U.t, t); if (opt.shape) gl.uniform2fv(U.wave, opt.shape);
-      if (ic) { if (M3 && ic.at[2] > 0.002) drawModel(dt); gl.uniform4fv(U.icon, ic.at); gl.uniform1f(U.jelly, ic.jelly); gl.uniform1f(U.clear, ic.clear || 0); gl.uniform1f(U.melt, ic.melt); gl.uniform3fv(U.tint, ic.tint); gl.uniform3fv(U.tint2, ic.tint2); gl.uniform1f(U.turn, ic.morph[2]); gl.uniform1f(U.grain, 1 / (M3 ? M3.S : 1)); }
+      if (ic) { if (M3 && (ic.at[2] > 0.002 || ic.at2[2] > 0.002)) drawModel(dt); gl.uniform4fv(U.icon, ic.at); gl.uniform4fv(U.icon2, ic.at2); gl.uniform1f(U.jelly, ic.jelly); gl.uniform1f(U.clear, ic.clear || 0); gl.uniform1f(U.melt, ic.melt); gl.uniform3fv(U.tint, ic.tint); gl.uniform3fv(U.tint2, ic.tint2); gl.uniform1f(U.grain, 1 / (M3 ? M3.S : 1)); }
       gl.uniform4fv(U.b, pos); gl.uniform3fv(U.c, colors);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
