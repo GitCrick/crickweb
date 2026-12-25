@@ -101,6 +101,7 @@ float wdist(vec2 p) {
   return mix(mix(wtexel(i), wtexel(i + vec2(1., 0.)), h.x), mix(wtexel(i + vec2(0., 1.)), wtexel(i + vec2(1., 1.)), h.x), h.y);
 }
 vec3 wtone(float i) { return i < .5 ? vec3(.91, .44, .24) : i < 1.5 ? vec3(.85, .59, .79) : i < 2.5 ? vec3(.44, .50, .91) : vec3(.84, .69, .41); }` : ""}
+${opt.pals ? `uniform float pals, pglue; uniform vec4 pal[4], pax[4]; uniform vec3 pca[4], pcb[4];   // tasti dei contatti: pal = centro, raggio, schiacciamento; pax = verso dello schiacciamento, luce, attaccato (0-1); pglue = quanto sono fusi i due attaccati` : ""}
 ${opt.icons ? `uniform float clear; uniform vec4 icon, icon2; uniform float jelly, melt; uniform vec3 tint, tint2; uniform sampler2D imap, imap2;   // icon e icon2 = due oggetti insieme, ognuno col suo posto: centro, grandezza, giro; jelly = quanto trema; imap e imap2 = i modelli 3D gia disegnati (vedi MODELS)
 float who = 0.;   // quale dei due si sta leggendo
 uniform float grain;   // grain = quanto e grande un pixel della mappa
@@ -252,7 +253,34 @@ void main() {
     ball += clamp((s - .975) / .02, 0., 1.) * .45;
     body = mix(body, ball, mark);
   }
-  gl_FragColor = vec4(mix(bg, body, m), 1.);
+  vec3 done = mix(bg, body, m);
+  ${opt.pals ? `if (pals > .5) {   // stanno sopra a tutto e non sono campi di forza: tra loro e con i loghi rimbalzano senza mai mescolarsi, tranne i due attaccati
+    float D = 9., S = 0., k = .001, lamp = 0., Sl = 0.; vec2 o = vec2(0.), So = vec2(0.); vec3 ca = vec3(0.), cb = vec3(0.), Sa = vec3(0.), Sb = vec3(0.);
+    for (int i = 0; i < 4; i++) {
+      float R = pal[i].z; vec2 v = p - pal[i].xy;
+      if (R < .002 || dot(v, v) > R * R * 4.) continue;
+      vec2 u = pax[i].xy; float a = dot(v, u), c = dot(v, vec2(-u.y, u.x)), z = pal[i].w;
+      a /= 1. - z; c /= 1. + .6 * z; v = a * u + c * vec2(-u.y, u.x);
+      float n = float(i) * 2.1;
+      v += R * vec2(.030 * sin(v.y / R * 2.6 + t * 1.3 + n) + .012 * sin(v.y / R * 5.1 - t * 1.7), .030 * cos(v.x / R * 2.4 - t * 1.1 + n) + .012 * cos(v.x / R * 4.7 + t * 1.5));
+      float d = length(v) - R;
+      if (pax[i].w > .5) { k = R * mix(.015, .24, pglue); float w = exp(clamp(-d / k, -30., 30.)); S += w; So += w * v / R; Sa += w * pca[i]; Sb += w * pcb[i]; Sl += w * pax[i].z; }
+      else if (d < D) { D = d; o = v / R; ca = pca[i]; cb = pcb[i]; lamp = pax[i].z; }
+    }
+    if (S > 0.) { float d = -k * log(S); if (d < D) { D = d; o = So / S; ca = Sa / S; cb = Sb / S; lamp = Sl / S; } }
+    if (D < .2) {
+      vec3 m3 = vec3(o.x, -o.y, sqrt(max(.03, 1. - dot(o, o)))); float l = max(dot(m3, L), 0.), s = max(dot(reflect(vec3(0., 0., -1.), m3), normalize(vec3(-.80, .92, .22))), 0.);
+      vec3 q3 = mix(ca, cb, smoothstep(-.55, .95, dot(o, vec2(.55, .78)) + .10 * sin(o.x * 3. + t * .6)));
+      q3 = mix(q3, mix(ca, vec3(1.), .45), .5 * exp(-3.4 * dot(o + vec2(.45, .55), o + vec2(.45, .55))));
+      q3 = q3 * (.50 + .55 * l) + q3 * .45 * pow(max(1. - m3.z, 0.), 1.6) + pow(s + 1e-4, 9.) * .12 + q3 * .22 * lamp;
+      q3 += clamp((s - .975) / .02, 0., 1.) * .5;
+      float px = 1.1 / unit;
+      done += ca * exp(-max(D, 0.) * 26.) * (.10 + .14 * lamp) * (1. - day);
+      done *= 1. - .22 * exp(-max(D, 0.) * 40.) * day;
+      done = mix(done, q3, smoothstep(px, -px, D));
+    }
+  }` : ""}
+  gl_FragColor = vec4(done, 1.);
 }`;
     /* oggetti 3D (opt.icons): a ogni fotogramma il modello si disegna in una mappa piccola (da che parte guarda la superficie,
        quanto manca al bordo, quanta ombra) e il disegno grande la legge. Cosi ruota davvero ma costa poco */
@@ -330,7 +358,7 @@ void main() {
     };
     // il programma si prepara in disparte: la pagina non si ferma ad aspettare la scheda grafica
     const setup = async () => {
-      const P = finish(gl, await link(gl, FRAG), ["res", "unit", "t", "b", "c", "dim", "wave", "calm", "logo", "word", "glow", "wgrow", "clear", "wbox", "wts", "wrange", "wmap", "day", "used", "icon", "jelly", "melt", "tint", "tint2", "icon2", "grain", "imap", "imap2"]);
+      const P = finish(gl, await link(gl, FRAG), ["res", "unit", "t", "b", "c", "dim", "wave", "calm", "logo", "word", "glow", "wgrow", "clear", "wbox", "wts", "wrange", "wmap", "day", "used", "icon", "jelly", "melt", "tint", "tint2", "icon2", "grain", "imap", "imap2", "pals", "pglue", "pal", "pax", "pca", "pcb"]);
       if (!P) { if (!gl.isContextLost()) cv.style.display = "none"; return false; }
       U = P.U; U.pr = P.pr; gl.useProgram(P.pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -380,6 +408,7 @@ void main() {
       }
       gl.uniform1f(U.dim, opt.dim || 1); gl.uniform1f(U.day, day.v); gl.uniform1f(U.calm, opt.calm || 0); if (opt.logo) gl.uniform3fv(U.logo, logos); gl.uniform1f(U.t, t); if (opt.shape) gl.uniform2fv(U.wave, opt.shape);
       if (ic) { if (M3 && (ic.at[2] > 0.002 || ic.at2[2] > 0.002)) drawModel(dt); gl.uniform4fv(U.icon, ic.at); gl.uniform4fv(U.icon2, ic.at2); gl.uniform1f(U.jelly, ic.jelly); gl.uniform1f(U.clear, ic.clear || 0); gl.uniform1f(U.melt, ic.melt); gl.uniform3fv(U.tint, ic.tint); gl.uniform3fv(U.tint2, ic.tint2); gl.uniform1f(U.grain, 1 / (M3 ? M3.S : 1)); }
+      if (opt.pals) { const o = opt.pals; gl.uniform1f(U.pals, o.on); if (o.on) { gl.uniform1f(U.pglue, o.glue); gl.uniform4fv(U.pal, o.at); gl.uniform4fv(U.pax, o.ax); gl.uniform3fv(U.pca, o.ca); gl.uniform3fv(U.pcb, o.cb); } }
       gl.uniform4fv(U.b, pos); gl.uniform3fv(U.c, colors);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });

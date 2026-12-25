@@ -627,6 +627,132 @@ if (mailBtn) {
         b.r = 0.022 + 0.008 * (j % 3); b.a = wake * (1 - into);
       });
     };
+    /* CONTATTI: i quattro tasti sono slime che girano per la sezione. Rimbalzano tra loro, contro i bordi, il titolo e i loghi, senza mescolarsi.
+       Ogni tanto però due restano attaccati: serve un clic (o un tocco) per dividerli; se nessuno li tocca si staccano da soli dopo FREE secondi,
+       così nessun contatto resta bloccato. Sotto alla freccia, o scelti con la tastiera, si fermano: sono facili da premere */
+    const arena = $("#contatti"), palTip = document.createElement("span"), FREE = 9;
+    const PAL = { "c-wa": [[62, 200, 122], [14, 78, 62]], "c-ig": [[238, 142, 84], [138, 44, 120]], "c-call": [[226, 112, 62], [108, 34, 48]], "c-mail": [[128, 144, 236], [40, 54, 128]] };
+    const pals = { live: false, on: 0, show: 0, glue: 0, pair: null, wait: 6, mute: 0, W: 0, H: 0, R: 0, top: 0, box: null, list: [], at: new Float32Array(16), ax: new Float32Array(16), ca: new Float32Array(12), cb: new Float32Array(12) };
+    const measurePals = () => {
+      if (!pals.live) return;
+      const line = $("#finale-line"), sub = $(".finale-sub"), a = arena.getBoundingClientRect(), l = line.getBoundingClientRect(), u = sub.getBoundingClientRect(), wide = Math.sqrt(view.clientWidth * innerHeight);
+      pals.W = arena.clientWidth; pals.H = arena.clientHeight; pals.R = small ? clamp(54, 74, wide * 0.125) : clamp(84, 136, wide * 0.1);
+      pals.top = small ? u.bottom - a.top + 12 : 14; // telefono: girano sotto al titolo. PC: attorno
+      const half = Math.min(l.width / 2, l.height * 3.1), mid = l.left + l.width / 2 - a.left;
+      pals.box = small ? null : { l: mid - half - 14, r: mid + half + 14, t: l.top - a.top - 6, b: u.bottom - a.top + 10 };
+      arena.style.setProperty("--d", pals.R * 2 + "px");
+      pals.list.forEach((o, i) => {
+        if (o.x === null) { o.x = pals.W * (i % 2 ? 0.80 : 0.20); o.y = pals.top + (pals.H - pals.top) * (i < 2 ? 0.27 : 0.75); }
+        o.x = clamp(pals.R, pals.W - pals.R, o.x); o.y = clamp(pals.top + pals.R, Math.max(pals.top + pals.R, pals.H - pals.R), o.y);
+      });
+    };
+    const startPals = () => {
+      const btns = [...document.querySelectorAll(".contact-btn[id]")]; if (btns.length !== 4 || !arena) return;
+      pals.list = btns.map((el, i) => ({ el, i, x: null, y: 0, vx: Math.cos(i * 1.9 + 0.6), vy: Math.sin(i * 1.9 + 0.6), sq: 0, sqv: 0, ux: 1, uy: 0, hold: false, lamp: 0, size: 0 }));
+      // a spostarsi è un contenitore attorno al tasto: il tasto lo inclina già GSAP, e i due movimenti si sommerebbero
+      pals.list.forEach((o) => { o.box = document.createElement("div"); o.box.className = "pal"; o.el.before(o.box); o.box.append(o.el); });
+      btns.forEach((el, i) => { const [a, b] = PAL[el.id]; for (let j = 0; j < 3; j++) { pals.ca[i * 3 + j] = a[j] / 255; pals.cb[i * 3 + j] = b[j] / 255; } });
+      palTip.className = "pal-tip"; palTip.setAttribute("aria-hidden", "true"); palTip.textContent = finePointer ? "Si sono appiccicati: clicca per dividerli" : "Appiccicati! Tocca per dividerli";
+      $(".contact", arena).append(palTip); arena.classList.add("slimes"); pals.live = true;
+      measurePals(); new ResizeObserver(measurePals).observe(arena); document.fonts.ready.then(measurePals);
+      pals.list.forEach((o) => {
+        o.el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") o.hold = true; });
+        o.el.addEventListener("pointerleave", () => { o.hold = false; });
+        o.el.addEventListener("pointerdown", () => { o.sqv += 2.2; });
+      });
+      // due attaccati: il clic li divide e basta, il contatto si apre col clic dopo. Dalla tastiera (detail 0) si apre subito
+      $(".contact", arena).addEventListener("click", (e) => {
+        const o = pals.list.find((q) => q.el.contains(e.target)); if (!o || e.detail === 0) return;
+        const glued = pals.pair && !pals.pair.gone && (pals.pair.a === o || pals.pair.b === o);
+        if (glued) parting(true);
+        if (glued || pals.mute > 0) { e.preventDefault(); e.stopPropagation(); }
+      }, true);
+    };
+    const bump = (o, nx, ny, v) => { o.ux = nx; o.uy = ny; o.sqv += Math.min(3, v / 60); }; // si schiaccia nel verso dell'urto
+    const parting = (hard) => {
+      const { a, b } = pals.pair, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, k = (hard ? 4.2 : 1.6) * pals.R;
+      a.vx -= dx / d * k; a.vy -= dy / d * k; b.vx += dx / d * k; b.vy += dy / d * k;
+      pals.pair.gone = true; pals.wait = 9 + 5 * Math.random(); palTip.classList.remove("on");
+      [a, b].forEach((o) => o.el.classList.remove("glued"));
+      if (!hard) return;
+      pals.mute = 0.4; [a, b].forEach((o) => bump(o, dx / d, dy / d, 160)); if (fx) fx.music.pop();
+      // schizzi: goccioline dei due colori che saltano fuori dal punto dello strappo
+      bits.filter((q) => !q.ball && !q.fly && !q.spark).slice(0, 8).forEach((q, j, all) => {
+        const n = j >> 1, w = Math.atan2(dy, dx) + Math.PI / 2 + (j % 2 ? Math.PI : 0) + (n / (all.length / 2 - 1 || 1) - 0.5) * 1.9, z = pals.R * (4 + 2.4 * (n % 2) + Math.random()); // a ventaglio, uno vicino e uno lontano: non si toccano
+        q.spark = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: Math.cos(w) * z, vy: Math.sin(w) * z, life: 1, r: pals.R * (0.10 + 0.07 * Math.random()) };
+        q.c = [...PAL[(j % 2 ? a : b).el.id][0]];
+      });
+    };
+    const movePals = (t, s) => {
+      if (!pals.live) return;
+      pals.show = clamp(0, 2, pals.show + (place > 3.35 ? s : -s * 2.5)); pals.on = pals.show > 0 ? 1 : 0;
+      pals.mute = Math.max(0, pals.mute - s);
+      const { W, H, R, top, box, list, pair } = pals, base = small ? 34 : 62, ready = pals.show >= 2;
+      if (!pals.on) { if (pair) { if (!pair.gone) parting(false); pals.pair = null; pals.glue = 0; } list.forEach((o) => { if (o.size) { o.size = 0; o.box.style.opacity = 0; o.el.classList.remove("live"); } }); return; }
+      list.forEach((o, i) => {
+        o.stop = o.hold || o.el.matches(":focus-visible");
+        const glued = pair && !pair.gone && (pair.a === o || pair.b === o), want = o.stop ? 0 : glued ? base * 0.5 : base, turnBy = 0.5 * Math.sin(t * 0.37 + i * 2.3) * s;
+        const c = Math.cos(turnBy), z = Math.sin(turnBy), vx = o.vx * c - o.vy * z; o.vy = o.vy * c + o.vx * z; o.vx = vx;
+        let sp = Math.hypot(o.vx, o.vy); if (sp < 1) { o.vx = Math.cos(i * 1.9 + t); o.vy = Math.sin(i * 1.9 + t); sp = 1; }
+        const f = 1 + (want / sp - 1) * (1 - Math.exp(-s * (o.stop ? 9 : 1.5))); o.vx *= f; o.vy *= f;
+        o.x += o.vx * s; o.y += o.vy * s;
+        // bordi
+        const hit = (nx, ny, deep) => { const v = o.vx * nx + o.vy * ny; o.x += nx * deep; o.y += ny * deep; if (v < 0) { o.vx -= 1.9 * v * nx; o.vy -= 1.9 * v * ny; bump(o, nx, ny, -v); } };
+        const m = R * 1.04;
+        if (o.x < m) hit(1, 0, m - o.x); if (o.x > W - m) hit(-1, 0, o.x - W + m);
+        if (o.y < top + m) hit(0, 1, top + m - o.y); if (o.y > H - m) hit(0, -1, o.y - H + m);
+        if (box) { // titolo
+          const dx = o.x - clamp(box.l, box.r, o.x), dy = o.y - clamp(box.t, box.b, o.y), d = Math.hypot(dx, dy);
+          if (d < 1e-3) hit(0, o.y < (box.t + box.b) / 2 ? -1 : 1, 4); else if (d < m) hit(dx / d, dy / d, Math.min(m - d, 6));
+        }
+      });
+      // scontri tra di loro
+      pals.wait -= ready ? s : 0;
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+        const a = list[i], b = list[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d;
+        if (pair && pair.a === a && pair.b === b) {
+          if (pair.gone) { if (d > R * 2.08 && pals.glue < 0.02) pals.pair = null; continue; }
+          // attaccati: una molla li tiene vicini, ballano e tremano sempre di più finché qualcuno li divide
+          const pull = (d - R * 1.55) * 30, rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny, k = (pull + rel * 7) * s / 2;
+          a.vx += nx * k; a.vy += ny * k; b.vx -= nx * k; b.vy -= ny * k;
+          const mx = (a.vx + b.vx) / 2, my = (a.vy + b.vy) / 2, e = 1 - Math.exp(-s * 2); // vanno insieme
+          a.vx += (mx - a.vx) * e; a.vy += (my - a.vy) * e; b.vx += (mx - b.vx) * e; b.vy += (my - b.vy) * e;
+          pair.age += s; const nerve = 0.4 + 0.6 * Math.min(1, pair.age / FREE); [a, b].forEach((o, q) => { o.ux = nx; o.uy = ny; o.sqv += 9 * nerve * Math.sin(t * 9 + q * Math.PI) * s; });
+          if (pair.age > FREE) parting(false);
+          continue;
+        }
+        const min = R * 2.05; if (d >= min) continue;
+        const v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny, wa = a.stop ? 0 : b.stop ? 1 : 0.5, wb = 1 - wa, deep = Math.min(min - d, 8);
+        a.x -= nx * deep * wa; a.y -= ny * deep * wa; b.x += nx * deep * (a.stop && b.stop ? 0.5 : wb); b.y += ny * deep * (a.stop && b.stop ? 0.5 : wb);
+        if (v >= 0) continue;
+        if (!pals.pair && pals.wait <= 0 && !a.stop && !b.stop) {
+          pals.pair = { a, b, age: 0, gone: false }; palTip.classList.add("on"); a.el.classList.add("glued"); b.el.classList.add("glued"); continue;
+        }
+        a.vx += 1.9 * v * nx * wa; a.vy += 1.9 * v * ny * wa; b.vx -= 1.9 * v * nx * wb; b.vy -= 1.9 * v * ny * wb;
+        bump(a, nx, ny, -v); bump(b, nx, ny, -v);
+      }
+      const p2 = pals.pair; pals.glue += ((p2 && !p2.gone ? 1 : 0) - pals.glue) * (1 - Math.exp(-s * (p2 && !p2.gone ? 5 : 12)));
+      const v = view.getBoundingClientRect(), f = arena.getBoundingClientRect(), px = Math.sqrt(view.clientWidth * view.clientHeight), ox = f.left - v.left, oy = f.top - v.top;
+      list.forEach((o, i) => {
+        for (let k = 0; k < 2; k++) { o.sqv += (-o.sq * 190 - o.sqv * 9) * s / 2; o.sq = clamp(-0.2, 0.2, o.sq + o.sqv * s / 2); }
+        o.lamp += ((o.stop ? 1 : 0) - o.lamp) * (1 - Math.exp(-s * 8));
+        const g = clamp(0, 1, (pals.show - i * 0.14) / 1.1), born4 = 1 - (1 - g) ** 3 * Math.cos(g * 7); // nascono uno dopo l'altro
+        const size = R * born4 * (1 + 0.04 * o.lamp) * (1 + 0.04 * (fx ? fx.music.level : 0)); o.size = size;
+        pals.at.set([(ox + o.x) / px, (oy + o.y) / px, size / px, o.sq], i * 4); pals.ax.set([o.ux, o.uy, o.lamp, p2 && (p2.a === o || p2.b === o) ? 1 : 0], i * 4);
+        o.box.style.translate = `${(o.x - R).toFixed(2)}px ${(o.y - R).toFixed(2)}px`; o.box.style.scale = Math.max(0.01, born4).toFixed(3); o.box.style.opacity =ramp((g - 0.35) / 0.4).toFixed(3);
+        o.el.classList.toggle("live", g > 0.6);
+      });
+      if (p2 && !p2.gone) { // l'avviso sta sopra ai due, senza uscire dallo schermo
+        const tw = palTip.offsetWidth, th = palTip.offsetHeight, y = Math.min(p2.a.y, p2.b.y) - R - th - 10;
+        palTip.style.translate = `${clamp(8, W - tw - 8, (p2.a.x + p2.b.x - tw) / 2).toFixed(1)}px ${(y < 8 ? Math.max(p2.a.y, p2.b.y) + R + 10 : y).toFixed(1)}px`;
+      }
+      bits.forEach((q) => {
+        const k = q.spark; if (!k) return;
+        k.life -= s * 1.1; const e = Math.exp(-s * 2.4); k.vx *= e; k.vy = k.vy * e + R * 2 * s; k.x += k.vx * s; k.y += k.vy * s;
+        if (k.life <= 0) { q.spark = null; q.off = true; q.a = 1; q.c = [...ORANGE]; return; }
+        q.x = (ox + k.x) / view.clientWidth; q.y = (oy + k.y) / view.clientHeight; q.r = k.r / px * ramp(k.life / 0.5) + 0.002; q.a = 1;
+      });
+    };
     let rolled = false; // si ascolta lo scorrimento invece di chiedere la posizione a ogni fotogramma: chiederla obbliga il browser a rifare i conti
     addEventListener("scroll", () => { rolled = true; }, { passive: true });
     if (lenis) lenis.on("scroll", () => { rolled = true; }); // Lenis avvisa nello stesso fotogramma: niente ritardo sull'elmetto
@@ -638,7 +764,7 @@ if (mailBtn) {
     let stuck = false;
     const stick = () => {
       if (finePointer) return;
-      const on = ((small || turn.site > 0.5) && turn.sum > 0.67) || (sign.sum > 0.6 && sign.boom < 0.98 && born <= 0);
+      const on = ((small || turn.site > 0.5) && turn.sum > 0.67) || (sign.sum > 0.6 && sign.boom < 0.98 && born <= 0) || pals.on > 0;
       if (on !== stuck) { stuck = on; view.classList.toggle("stuck", on); if (!on) view.style.transform = ""; }
       if (on) view.style.transform = `translate3d(0, ${clamp(0, flow.offsetHeight - view.offsetHeight, -flow.getBoundingClientRect().top)}px, 0)`;
     };
@@ -646,7 +772,7 @@ if (mailBtn) {
     addEventListener("scroll", () => { if (stuck && Math.abs(view.getBoundingClientRect().top) > innerHeight * 0.5) stick(); }, { passive: true });
     const opt = { pixels: small ? 5e5 : 9e5, dim: 1, icons, shape, calm: 0, logo: new Float32Array((LOGOS.length + bits.length) * 3), word: plasma,
       // mentre si scorre, elmetto e scritta si disegnano a ogni fotogramma: così restano attaccati alle parole
-      lock: () => { const moved = rolled; rolled = false; return moved && !stuck && ((sign.sum > 0 && sign.boom < 1) || turn.sum > 0); } };
+      lock: () => { const moved = rolled; rolled = false; return moved && !stuck && ((sign.sum > 0 && sign.boom < 1) || turn.sum > 0 || pals.on > 0); }, pals };
 
     /* loghi che nuotano: ognuno gira attorno al suo posto, si scansa dagli altri e resta dentro lo schermo.
        Misure in "lati": 1 = radice di (larghezza x altezza), come le grandezze delle gocce */
@@ -739,6 +865,11 @@ if (mailBtn) {
           if (d < 1e-4) ax += (o.x < (keep.l + keep.r) / 2 ? -1 : 1) * 0.9; // finito dentro: esce dal lato più vicino
           else if (gap > 0) { ax += dx / d * gap * 16; ay += dy / d * gap * 16; }
         }
+        // si scansano dai tasti dei contatti, che sono più grossi e non si mescolano
+        if (pals.on) for (let k = 0; k < 4; k++) {
+          const dx = o.x - pals.at[k * 4], dy = o.y - pals.at[k * 4 + 1], d = Math.hypot(dx, dy) || 1e-4, gap = o.R * 1.12 + pals.at[k * 4 + 2] * 1.06 - d;
+          if (gap > 0) { const f = Math.min(5, gap * 60); ax += dx / d * f; ay += dy / d * f; }
+        }
         const m = o.R * 0.95;
         ax += 14 * (Math.max(0, m - o.x) - Math.max(0, o.x - side.x + m)); ay += 14 * (Math.max(0, m - o.y) - Math.max(0, o.y - side.y + m));
         // appena staccato continua per inerzia: le altre spinte tornano un po' alla volta, in 3 secondi
@@ -764,7 +895,7 @@ if (mailBtn) {
        La gelatina non si crea né sparisce: tre pezzi con la stessa area di prima, che si allungano, si staccano e dopo un po' rientrano.
        Se era già una fusione, escono per primi i loghi che ha dentro */
     const split = (o) => {
-      const inside = balls.filter((q) => q.into === o), need = Math.max(0, 2 - inside.length), spare = bits.filter((b) => !b.ball).slice(0, need);
+      const inside = balls.filter((q) => q.into === o), need = Math.max(0, 2 - inside.length), spare = bits.filter((b) => !b.ball && !b.spark).slice(0, need);
       if (o.of || o.bits || spare.length < need) return false;
       o.r /= Math.sqrt(need + 1); o.bits = need;
       const fresh = spare.map((b) => {
@@ -859,6 +990,7 @@ if (mailBtn) {
       // loghi: nascono con calma, a tempo e non con lo scroll. Una goccia dopo l'altra si stacca, poi compare la C
       born = clamp(0, BIRTH, born + (place > 3.4 ? dt / 1000 : -dt / 450));
       moveIcons(t, dt, Math.min(1, place), thump);
+      movePals(t, Math.min(0.04, dt / 1000));
       if (born > 0) moveLogos(t, Math.min(0.05, dt / 1000));
       opt.calm = ramp((born - 0.6) / 1.8); opt.dim += (1 - opt.dim) * opt.calm;
       const logo = (b, i) => {
@@ -907,6 +1039,7 @@ if (mailBtn) {
       // pezzetti nati da un clic
       bits.forEach((b, j) => {
         const o = b.ball, i = (blobs.length + j) * 3;
+        if (b.spark) { b.off = false; opt.logo[i] = opt.logo[i + 1] = opt.logo[i + 2] = 0; return; } // schizzo dei contatti che si dividono: lo muove movePals
         if (b.fly) { b.off = false; opt.logo[i] = opt.logo[i + 1] = opt.logo[i + 2] = 0; return; } // schizzo della scritta "Crick": lo muove moveSign
         if (b.drop) { b.off = false; b.r = Math.max(0.002, b.r * Math.max(0, 1 - place)) * thump; opt.logo[i] = -1; opt.logo[i + 1] = b.turn; opt.logo[i + 2] = b.love; return; } // goccina dello scoppio
         b.off = !o || born <= 0; if (b.off) return;
@@ -938,6 +1071,7 @@ if (mailBtn) {
       stick(); // sempre per ultimo: qui si sa dove sono elmetto e scritta
     }, gsap.ticker, opt);
     if (ok) ok.then((v) => { if (v) flow.classList.add("has-slime"); });
+    slime.contacts = ok && ok.then((v) => { if (v) startPals(); return v; });
     if (lava && ok) Promise.race([lava.ready, new Promise((r) => setTimeout(() => r(false), 2600))]).then((w) => lava.start(w)); // i telefoni lenti ci mettono anche due secondi
     else if (lava) lava.start(false);
   } else if (lava) lava.start(false);
@@ -1808,6 +1942,8 @@ void main() {
     duration: 1, ease: "elastic.out(1, 0.6)", stagger: 0.12,
   })
     .from(".c-hint", { scale: 0, duration: 0.4, ease: "back.out(3)", stagger: 0.1 }, 0.55);
+  // con lo slime i tasti nascono e si muovono da soli (startPals): questa entrata serve solo alla griglia
+  if (slime.contacts) slime.contacts.then((v) => { if (!v) return; cTl.scrollTrigger.kill(); cTl.progress(1).kill(); gsap.set(".contact-btn, .c-hint", { clearProps: "transform,opacity" }); ScrollTrigger.refresh(); });
 
   /* adesivi: si inclinano verso il cursore, brillano, l'angolo si stacca
      e le lettere fanno la "ola". Su iPhone: si schiacciano al tocco e rimbalzano. */
