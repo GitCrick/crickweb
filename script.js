@@ -264,6 +264,7 @@ if (mailBtn) {
   const small = matchMedia("(max-width: 860px)").matches;
   let lava = null; // la parola di plasma (solo se si vede il caricamento)
   let waiting = false; // si sta aspettando il clic d'ingresso
+  let opened = false; // la pagina è stata aperta dalla sicurezza (forceOpen)
   if (!firstVisit) {
     loader.style.display = "none";
     // la timeline resta "accesa" qualche secondo, così l'entrata del titolo si aggancia anche se i font arrivano dopo
@@ -296,6 +297,7 @@ if (mailBtn) {
       // la pagina si apre: chiamata una volta sola, quando sappiamo se la parola di plasma è pronta
       start(ok) {
         if (lava.cool) lava.cool();
+        if (opened) { lava.on = 0; return; } // troppo tardi: la sicurezza ha già aperto la pagina, non va nascosta di nuovo
         if (ok) { loader.classList.add("plasma"); root.classList.add("intro-on"); } else lava.on = 0;
         intro
           .addLabel("open", OPEN)
@@ -344,6 +346,7 @@ if (mailBtn) {
   // sicurezza: se qualcosa si blocca (prima che compaia il tasto, o dopo averlo premuto) la pagina si apre comunque. Finché si aspetta il clic no
   function forceOpen() {
     if (waiting || loader.style.display === "none") return;
+    opened = true; intro.removePause(0.46); // la pausa che aspetta il clic (FORM): se restasse, il salto alla fine si fermerebbe lì con la pagina bloccata
     intro.play().progress(1); if (lava) { lava.on = 0; if (lava.boom < 0) lava.boom = 9; }
     root.classList.remove("intro-on"); reveal(); close();
   }
@@ -1617,46 +1620,6 @@ void main() {
       ScrollTrigger.create({ trigger: h, start: "top 82%", once: true, onEnter: play });
     });
   });
-
-  /* ---------- 8a. PROVA: cerchio dei colori (dal catalogo animazioni), solo PC col mouse ----------
-     Un cerchio liquido segue la freccia e dentro la pagina ha i colori scambiati: il fondo prende quello del cerchio, le scritte diventano scure.
-     Lo scambio lo fa il browser (mix-blend-mode: difference), quindi vale anche per slime e lettere in movimento.
-     Si ritira nella prima pagina (lì c'è già lo slime), sopra a foto, tasti e link. Per toglierlo: COLOR_RING = false */
-  const COLOR_RING = true, RING = 2; // RING = grandezza (nel catalogo è 3)
-  if (COLOR_RING && finePointer) {
-    const TINT = [["#esempi", "#F3B27A"], ["#lavori", "#A9B4FF"], ["#per-chi", "#F0A8CB"], ["#metodo", "#F2CF74"], ["#chi-sono", "#F3B27A"], ["#domande", "#A9B4FF"], ["#contatti", "#F0A8CB"]];
-    const AWAY = ".hero, .nav, .sound, .tema, a, button, input, img, video, canvas, .works-pin, .about-photo, .shot, #mia-foto";
-    const at = { x: 0, y: 0, on: false }, tone = { c: TINT[0][1] };
-    let ring = null, asked = false, shown = false, glow = 0, rest = 0, tick = 0, now = "";
-    const start = () => {
-      asked = true;
-      const s = document.createElement("script"); s.src = "vendor/fumo-cursore.js?v=1";
-      s.onload = () => {
-        ring = Fumo.avvia({ colore: tone.c, orlo: true, auto: false, z: 45 });
-        if (!ring) return;
-        ring.tela.style.mixBlendMode = "difference"; ring.tela.style.opacity = 0; ring.tela.style.visibility = "hidden";
-      };
-      document.body.append(s);
-    };
-    addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; at.x = e.clientX; at.y = e.clientY; at.on = true; }, { passive: true });
-    root.addEventListener("mouseleave", () => { at.on = false; });
-    gsap.ticker.add((t, dt) => { // ultimo del giro: dopo lo scroll e dopo le gocce
-      tick += dt;
-      if (tick > 100) { // cosa c'è sotto alla freccia: si guarda dieci volte al secondo, anche mentre si scorre da fermi
-        tick = 0;
-        const el = at.on ? document.elementFromPoint(at.x, at.y) : null, want = !!el && !!el.closest(".flow") && !el.closest(AWAY) && !root.classList.contains("on-logo");
-        if (want && !asked) start();
-        const zone = want && TINT.find(([id]) => el.closest(id));
-        if (zone && zone[1] !== now) { now = zone[1]; gsap.to(tone, { c: now, duration: 0.7, ease: "sine.inOut", overwrite: true, onUpdate: () => { if (ring) ring.colori({ colore: tone.c }); } }); }
-        if (ring && want !== shown) { shown = want; ring.cerchio(want ? RING : 0); if (want) ring.tela.style.visibility = "visible"; }
-      }
-      if (!ring) return;
-      const lit = gsap.utils.clamp(0, 1, glow + (shown ? dt : -dt) / 220); // compare e svanisce in due decimi di secondo
-      if (lit !== glow) { glow = lit; ring.tela.style.opacity = glow; }
-      rest = shown ? 0 : rest + dt;
-      if (rest < 400) ring.disegna(dt); else if (ring.tela.style.visibility !== "hidden") ring.tela.style.visibility = "hidden"; // nascosto: non costa niente
-    });
-  }
 
   /* ---------- 8b. Tasti avvolti dallo slime (solo PC col mouse): la freccia resta quella normale, ma sopra un
      tasto o un link nasce una goccia che lo ingloba. Con SLIME_CURSOR = true torna anche il cursore di slime

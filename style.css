@@ -1522,6 +1522,8 @@ html.motion .loader.plasma { background: none; }
 }
 .ld-quiet:hover { opacity: 1; text-decoration-color: currentColor; }
 .ld-gate button:focus-visible { outline: 3px solid var(--hot); outline-offset: 4px; border-radius: 999px; }
+/* telefono in orizzontale: non c'e' altezza per due righe, i tasti stanno affiancati in fondo */
+@media (max-height: 540px) { .ld-gate { flex-direction: row; justify-content: center; top: auto; bottom: max(14px, env(safe-area-inset-bottom)); } }
 /* solo quello che si vede: far comparire anche le sezioni piu' in basso costava ~80 ms sul telefono, a meta' esplosione */
 html.intro-on :is(.nav, .sound, .tema, .hero, .works .vf-side h2, .works-note, .vf-dots) { opacity: 0; pointer-events: none; }
 html.intro-out :is(.nav, .sound, .tema, .hero, .works .vf-side h2, .works-note, .vf-dots) { transition: opacity .7s ease; }
