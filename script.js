@@ -230,6 +230,25 @@ if (mailBtn) {
   if (lenis) lenis.on("scroll", ScrollTrigger.update);
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
 
+  /* ---------- 0. Fretta: quanto veloce si sta scorrendo, da 0 a 1. Vale per tutto il sito ----------
+     0 = chi legge con calma: ogni passaggio si prende il suo tempo. 1 = chi corre: le animazioni gli stanno dietro e finiscono subito.
+     Sale in un attimo e scende piano, così quello che è partito di corsa si chiude senza cambiare passo */
+  const rush = { v: 0, mix: (calm, fast) => calm + (fast - calm) * rush.v };
+  {
+    let y = scrollY, seen = y, last = -1;
+    addEventListener("scroll", () => { y = scrollY; }, { passive: true }); // si legge solo quando si muove: chiederlo sempre costa
+    if (lenis) lenis.on("scroll", (l) => { y = l.scroll; });
+    gsap.ticker.add((t, dt) => {
+      const gone = Math.abs(y - seen) / innerHeight, speed = gone / Math.max(0.004, dt / 1000); seen = y; // schermate al secondo
+      const aim = gone > 0.35 ? 1 : gsap.utils.clamp(0, 1, (speed - 1.2) / 1.8); // un salto in un colpo solo conta come corsa
+      rush.v = gone > 0.35 ? 1 : rush.v + (aim - rush.v) * (1 - Math.exp(-dt / (aim > rush.v ? 70 : 700)));
+      if (rush.v < 0.004) rush.v = 0;
+      if (Math.abs(rush.v - last) < 0.03 && (rush.v || !last)) return;
+      last = rush.v; if (window.CrickFx) CrickFx.pace.v = 1 + 2.2 * rush.v;
+      ScrollTrigger.getAll().forEach((s) => { if (s.vars.scrub) s.scrubDuration(rush.mix(0.55, 0.05)); else if (s.animation) s.animation.timeScale(rush.mix(1, 3)); });
+    });
+  }
+
   /* ---------- 1. Schermata iniziale + entrata del titolo ---------- */
   /* Caricamento: "Crick" è di plasma, nella stessa tela delle gocce (slime.js, opt.word). Si addensa, trema,
      perde l'equilibrio ed esplode: le gocce che erano nella parola volano ai loro posti e diventano lo sfondo.
@@ -240,7 +259,7 @@ if (mailBtn) {
   // nell'anteprima (localhost) o con ?intro nel link si vede sempre, così Cristian può riguardarlo
   if (location.hostname === "localhost" || location.hostname === "127.0.0.1" || /[?&]intro\b/.test(location.search)) firstVisit = true;
   // connessione molto lenta: chi ha già aspettato più di 5 secondi vede subito la pagina, senza schermata iniziale
-  if (performance.now() > 5000&& !/[?&]intro\b/.test(location.search)) firstVisit = false;
+  if (performance.now() > 5000 &&!/[?&]intro\b/.test(location.search)) firstVisit = false;
   const intro = gsap.timeline();
   const small = matchMedia("(max-width: 860px)").matches;
   let lava = null; // la parola di plasma (solo se si vede il caricamento)
@@ -480,7 +499,28 @@ if (mailBtn) {
       const on = onHero && mood !== "broken" && b.x !== FAR && Math.hypot((mouse.x - b.x) * kx, (mouse.y - b.y) / kx) < b.r * 1.05;
       if (on !== hand) { hand = on; root.classList.toggle("on-ball", on); }
     };
+    /* INVITO (solo col mouse: sul telefono coprirebbe il titolo): la prima volta che si entra, dallo slime spunta "Clicca!" e lo segue. Al primo clic sparisce per tutta la visita */
+    const call = { el: null, wait: 0, on: false, done: !firstVisit || !finePointer, key: false, w: 0, h: 0 };
+    if (!call.done) {
+      call.el = document.createElement("span"); call.el.className = "ball-tip"; call.el.setAttribute("aria-hidden", "true");
+      call.el.innerHTML = "<b>Clicca!</b>"; document.body.append(call.el);
+      hero.addEventListener("pointermove", (e) => { call.key = !!e.target.closest("a, button"); }, { passive: true }); // sopra a un tasto non si mette in mezzo
+    }
+    const callOut = (b, dt) => {
+      if (!call.el) return;
+      if (call.done) { call.el.classList.remove("on"); const el = call.el; call.el = null; setTimeout(() => el.remove(), 500); return; }
+      const free = !(lava && lava.live !== false) && place < 0.12 && b.x !== FAR && onHero;
+      call.wait = free ? call.wait + dt : 0;
+      const on = call.wait > 700 &&!call.key;
+      if (on !== call.on) { call.on = on; call.w = call.el.offsetWidth; call.h = call.el.offsetHeight; call.el.classList.toggle("on", on); }
+      if (!free) return;
+      // esce dal bordo in alto a destra della goccia; se lì finisce lo schermo, da quello a sinistra
+      const w = view.clientWidth, h = view.clientHeight, r = b.r * Math.sqrt(w * h), x = b.x * w, y = b.y * h, left = x + r * 0.6 + call.w > w - 12;
+      call.el.classList.toggle("left", left);
+      call.el.style.translate = `${clamp(12, w - call.w - 12, left ? x - r * 0.5 - call.w : x + r * 0.5).toFixed(1)}px ${clamp(80, innerHeight - call.h - 12, y - r * 0.74 - call.h * 0.6).toFixed(1)}px`;
+    };
     const nextMood = () => {
+      call.done = true;
       if (mood === "broken") return; // si sta ancora riformando
       mood = NEXT[mood]; since = 0;
       if (mood !== "broken") sizeV = -1.1; // si stringe un attimo, poi prende la forma o cresce
@@ -513,9 +553,16 @@ if (mailBtn) {
     };
     const shows = $("#esempi"), words = $(".real > div"), wordsTop = $("p", words), wordsEnd = $(".btn", words);
     const silk = (v) => { const q = clamp(0, 1, v); return q * q * q * (q * (6 * q - 15) + 10); }; // parte e arriva ancora più piano di ramp
-    // FORMARSI E SCIOGLIERSI LI COMANDA LO SCROLL, NON IL TEMPO: chase porta un valore al punto deciso dalla pagina in circa un decimo di secondo,
-    // giusto per togliere gli scatti della rotella. Così anche scorrendo veloce ogni disegno è già pronto quando la sua sezione arriva
-    const chase = (v, aim, step, k = 16) => Math.abs(aim - v) < 0.002 ? aim : v + (aim - v) * (1 - Math.exp(-step * (k + 55 * Math.abs(aim - v)))); // più è indietro, più corre
+    // FORMARSI E SCIOGLIERSI: il punto d'arrivo lo decide lo scroll, il passo lo decide la fretta (rush). glide porta o[k] verso aim come una molla
+    // senza rimbalzo: con calma parte piano, ha una velocità massima e si posa piano; di corsa arriva in meno di un decimo di secondo.
+    // soft = secondi di morbidezza quando si va piano, top = quanta strada fa al massimo in un secondo
+    const glide = (o, k, aim, step, soft = 0.42, top = 0.85) => {
+      const w = 2 / rush.mix(soft, 0.045), far = rush.mix(top, 40) / w * 2, gap = clamp(-far, far, o[k] - aim), goal = o[k] - gap, v = o[k + "V"] || 0;
+      const x = w * step, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), pull = (v + w * gap) * step;
+      let now = goal + (gap + pull) * e, sp = (v - w * pull) * e;
+      if ((aim - o[k] > 0) === (now > aim) || (Math.abs(aim - now) < 0.001 && Math.abs(sp) < 0.01)) { now = aim; sp = 0; }
+      o[k] = now; o[k + "V"] = sp;
+    };
     // sum = quanto le gocce si sono unite: 0 sparse sullo schermo, a metà una palla di gelatina, 1 l'oggetto finito. Va avanti e indietro sulla stessa strada
     // site = quanto si vede l'elmetto (0-1), near = l'oggetto più vicino, x e v = dove sono le foto e a che velocità passano
     // ux, uy, size = centro e grandezza dell'oggetto da cui escono (o in cui entrano) le gocce
@@ -537,9 +584,9 @@ if (mailBtn) {
       const aim = able ? Math.min(clamp(0, 1, ((small ? 0.86 : 0.88) - list.top / h) / (small ? 0.56 : 0.78)), clamp(0, 1, (mid - 0.08) / 0.36)) : 0;
       const step = Math.min(100, dt) / 1000;
       // solo se la scheda grafica finisce di preparare gli oggetti quando siamo già qui, nasce a tempo (mezzo secondo): non deve apparire di colpo
-      if (!able) turn.late = true; else if (turn.late) { turn.sum = Math.min(aim, turn.sum + step * 3); if (turn.sum >= aim) turn.late = false; }
-      if (!turn.late || !able) turn.sum = chase(turn.sum, aim, step);
-      turn.site = turn.sum < 0.15 ? helm : chase(turn.site, helm, step); // ancora solo gocce: può nascere direttamente quello giusto
+      if (!able) turn.late = true; else if (turn.late) { turn.sum = Math.min(aim, turn.sum + step * rush.mix(0.8, 3)); if (turn.sum >= aim) turn.late = false; }
+      if (!turn.late || !able) glide(turn, "sum", aim, step);
+      if (turn.sum < 0.15) { turn.site = helm; turn.siteV = 0; } else glide(turn, "site", helm, step, 0.34, 1.2); // ancora solo gocce: può nascere direttamente quello giusto
       const hat = turn.site > 0;
       turn.near = turn.site > 0.5 ? SITE : near;
       if (turn.sum <= 0) { turn.x = null; turn.v = 0; icons.at.fill(0); icons.at2.fill(0); return; }
@@ -548,9 +595,7 @@ if (mailBtn) {
       const run = -slide * gap / px, speed = turn.x === null ? 0 : clamp(-2, 2, (run - turn.x) / Math.max(0.004, dt / 1000));
       turn.x = run; turn.v += (speed - turn.v) * (1 - Math.exp(-step * 7));
       const melt = 1 - silk((turn.sum - 0.46) / 0.54), born3 = silk((turn.sum - 0.35) / 0.27), pulse = (1 + 0.012 * Math.sin(t * 1.1)) * thump;
-      // risalendo alla prima pagina, mentre si scioglie in gocce, resta un po' indietro: così si vede dividersi
-      const above = Math.max(0, list.top / h), away = above > 0.2 ? 0.2 + 0.35 * (above - 0.2) + 0.065 * (1 - Math.exp(-(above - 0.2) / 0.1)) : above;
-      const deck = y + (small ? list.top : list.top + (away - above) * h * melt);
+      const deck = y + list.top; // SEMPRE esattamente dietro alla foto, anche mentre si forma o si scioglie: la posizione non ha mai ritardo
       const put = (out, j) => {
         const helmet = j === SITE, far = Math.abs(j - slide), base = POSE[j][0] * (helmet ? h : ref) / px * pulse * (helmet ? turn.site : ramp((1 - far) / 0.85));
         const x = helmet ? (small ? w * 0.6 : text.left + text.width * 0.52) : w / 2 + (j - slide) * gap;
@@ -589,7 +634,7 @@ if (mailBtn) {
       const w = view.clientWidth, h = view.clientHeight, px = Math.sqrt(w * h), r = hello.getBoundingClientRect(), at = (r.top + r.bottom) / 2 / h, step = Math.min(100, dt) / 1000;
       const aim = clamp(0, 1, ((small ? 1.18 : 1.16) - at) / 0.42); // il testo sale dal basso: si forma
       const burst = clamp(0, 1, ((small ? 0.42 : 0.47) - at) / 0.62); // poi, salendo ancora, esplode
-      sign.boom = chase(sign.boom, burst, step); sign.sum = chase(sign.sum, aim, step);
+      glide(sign, "boom", burst, step, 0.32, 0.9); glide(sign, "sum", aim, step);
       if (sign.boom >= 1) sign.sum = 1; // già oltre: risalendo la scritta è pronta a ricomporsi
       if (sign.sum <= 0 || sign.boom >= 1) { plasma.on = 0; land(); return; }
       const s = sign.sum, wide = Math.min(w * (small ? 0.94 : 0.52), h * 1.2) / px, up = silk((s - 0.4) / 0.6), e = sign.boom;
@@ -701,7 +746,7 @@ if (mailBtn) {
     };
     const movePals = (t, s) => {
       if (!pals.live) return;
-      pals.show += clamp(-s * 5, s * 3.5, 2 * arrive() - pals.show); pals.on = pals.show > 0 ? 1 : 0;
+      pals.show += clamp(-s * rush.mix(1.8, 5), s * rush.mix(0.95, 3.5), 2 * arrive() - pals.show); pals.on = pals.show > 0 ? 1 : 0;
       pals.mute = Math.max(0, pals.mute - s);
       const { W, H, R, top, box, list, pair } = pals, base = small ? 34 : 62, ready = pals.show >= 2;
       if (!pals.on) { if (pair) { if (!pair.gone) parting(false); pals.pair = null; pals.glue = 0; } list.forEach((o) => { if (o.size) { o.size = 0; o.box.style.opacity = 0; o.el.classList.remove("live"); } }); return; }
@@ -780,7 +825,7 @@ if (mailBtn) {
     let stuck = false;
     const stick = () => {
       if (finePointer) return;
-      const on = ((small || turn.site > 0.5) && turn.sum > 0.67) || (sign.sum > 0.6 && sign.boom < 0.98 && born <= 0) || pals.on > 0;
+      const on = ((small || turn.site > 0.5) && turn.sum > 0.3) || (sign.sum > 0.6 && sign.boom < 0.98 && born <= 0) || pals.on > 0;
       if (on !== stuck) { stuck = on; view.classList.toggle("stuck", on); if (!on) view.style.transform = ""; }
       if (on) view.style.transform = `translate3d(0, ${clamp(0, flow.offsetHeight - view.offsetHeight, -flow.getBoundingClientRect().top)}px, 0)`;
     };
@@ -965,7 +1010,7 @@ if (mailBtn) {
       const vh = view.offsetHeight;
       let goal = ramp(-flow.getBoundingClientRect().top / hero.offsetHeight);
       marks.forEach((m) => { goal += ramp((vh - m.getBoundingClientRect().top) / (vh * 0.85)); });
-      place = place < 0 ? goal : place + (goal - place) * (1 - Math.exp(-dt * (0.008 + 0.02 * Math.min(1, Math.abs(goal - place))))); // segue lo scroll con un filo di ritardo, da gelatina: più è indietro, più corre
+      place = place < 0 ? goal : place + (goal - place) * (1 - Math.exp(-dt * rush.mix(0.0038, 0.024))); // segue lo scroll con un filo di ritardo, da gelatina: con calma di più, di corsa quasi niente
       const n = Math.min(3, Math.floor(place)), p = clamp(0, 1, place - n);
       const mix = (a, b) => a + (b - a) * p;
       opt.dim = mix(LIGHT[n], LIGHT[n + 1]);
@@ -992,8 +1037,8 @@ if (mailBtn) {
       const grow = Math.max(0, 1 - place) * size * (1 + 0.035 * pump); // scendendo si ritira
       const go = 1 - Math.exp(-dt * 0.0018); // inseguimento pigro, da gelatina
       const thump = 1 + 0.07 * (fx ? fx.music.level : 0); // con la musica accesa respirano a tempo
-      // loghi: nascono man mano che i contatti arrivano, una goccia dopo l'altra, poi compare la C. Con un salto lontano ci mettono comunque mezzo secondo
-      born = clamp(0, BIRTH, born + clamp(-dt / 100, dt / 140, BIRTH * arrive() - born));
+      // loghi: nascono man mano che i contatti arrivano, una goccia dopo l'altra, poi compare la C. Con calma in tre secondi, di corsa in mezzo
+      born = clamp(0, BIRTH, born + clamp(-dt / rush.mix(400, 100), dt / rush.mix(850, 140), BIRTH * arrive() - born));
       moveIcons(t, dt, thump);
       movePals(t, Math.min(0.04, dt / 1000));
       if (born > 0) moveLogos(t, Math.min(0.05, dt / 1000));
@@ -1014,7 +1059,7 @@ if (mailBtn) {
           b.x = grow < 0.02 ? FAR : b.fx + shake; b.y = grow < 0.02 ? FAR : b.fy;
           if (born > 0) { b.x = balls[i].x / side.x; b.y = balls[i].y / side.y; b.r = 0.002; } // questa nasce da zero, gia' al suo posto
           logo(b, i); if (born > 0) b.r *= thump;
-          showHand(b);
+          showHand(b); callOut(b, dt);
           return;
         }
         const u = b.at[n], w = b.at[n + 1];
@@ -1035,7 +1080,7 @@ if (mailBtn) {
         // dietro gli esempi si raccolgono al centro e diventano la sagoma dell'attività
         gather(b, i);
         // dietro gli esempi prende il colore dell'attività, una goccia dopo l'altra
-        const tone = slime.main ? hue(turn.near) : b.c0, dye = Math.max(shop, b.pull), e = 1 - Math.exp(-dt * (0.011 - i * 0.0006));
+        const tone = slime.main ? hue(turn.near) : b.c0, dye = Math.max(shop, b.pull), e = 1 - Math.exp(-dt * (0.0045 - i * 0.0003) * rush.mix(1, 2.6));
         for (let j = 0; j < 3; j++) { b.tone[j] += (tone[j] - b.tone[j]) * e; b.c[j] = b.c0[j] + (b.tone[j] - b.c0[j]) * dye; }
       });
 
@@ -1136,7 +1181,7 @@ if (mailBtn) {
       list.forEach((li, k) => li.classList.toggle("on", k === i));
       dots.forEach((d, k) => d.classList.toggle("on", k === i));
       if (first) return;
-      gsap.fromTo(".vf-now > *", { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out", stagger: 0.06, overwrite: true });
+      gsap.fromTo(".vf-now > *", { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: rush.mix(0.75, 0.3), ease: "expo.out", stagger: rush.mix(0.08, 0.02), overwrite: true });
       gsap.fromTo(flash, { opacity: 0.55 }, { opacity: 0, duration: 0.6, ease: "power2.out", overwrite: true });
     };
 
@@ -1151,7 +1196,7 @@ if (mailBtn) {
           trigger: works, pin: true, start: "top top",
           // circa mezza schermata di scroll per ogni esempio (prima 0,85): si arriva prima alla fine
           end: () => "+=" + innerHeight * (cards.length - 1) * 0.5,
-          scrub: true, invalidateOnRefresh: true, // attaccate alla rotella: la morbidezza la dà già Lenis. Con un ritardo, scorrendo veloce la sezione finiva prima delle foto
+          scrub: 0.55, invalidateOnRefresh: true, // piano scivolano; di corsa "rush" (punto 0) le attacca alla rotella, se no la sezione finirebbe prima delle foto
         },
       });
     } else {
@@ -1550,7 +1595,7 @@ void main() {
     if (!next) return;
     gsap.to(c, {
       scale: 0.9, rotate: i % 2 ? 1.5 : -1.5, ease: "none",
-      scrollTrigger: { trigger: next, start: "top bottom", end: "top 30%", scrub: true },
+      scrollTrigger: { trigger: next, start: "top bottom", end: "top 30%", scrub: 0.55 },
     });
   });
 

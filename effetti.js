@@ -22,6 +22,7 @@ window.CrickFx = (() => {
   addEventListener("pointercancel", () => { clearTimeout(off); mouse.on = false; }, { passive: true }); // sta solo scorrendo
   document.documentElement.addEventListener("mouseleave", () => { mouse.on = false; });
 
+  const pace = { v: 1 }; // passo delle onde sui titoli: 1 con calma, di più se si scorre veloce (lo decide "rush" in script.js)
   function fat(el, chars, ticker, { rest = 800, wave = true, pointer = true } = {}) {
     chars = chars.filter((c) => c.textContent.trim());
     const STEP = matchMedia("(pointer: fine)").matches ? 10 : 50; // sul telefono meno passaggi: ogni cambio di spessore costa
@@ -49,9 +50,9 @@ window.CrickFx = (() => {
       if (!waving && still && at === seen) return;
       seen = at;
       let mx = -1e4, my = -1e4, front = 1e5;
-      if (waving) { run += s / 0.95; front = -fs * 1.3 + (width + fs * 2.6) * run; if (run > 1) { run = 2; measure(); } }
+      if (waving) { run += s * pace.v / 1.25; front = -fs * 1.3 + (width + fs * 2.6) * run; if (run > 1) { run = 2; measure(); } }
       else if (pointer && mouse.on) { const r = el.getBoundingClientRect(); mx = mouse.x - r.left; my = mouse.y - r.top; }
-      const ease = 1 - Math.exp(-s * 11), R = fs * 1.35;
+      const ease = 1 - Math.exp(-s * (waving ? 8 * pace.v : 11)), R = fs * 1.35;
       still = true;
       list.forEach((o) => {
         let goal;
@@ -260,5 +261,5 @@ window.CrickFx = (() => {
     }, { passive: true });
   })();
 
-  return { fat, cycle, melt, music };
+  return { fat, cycle, melt, music, pace };
 })();

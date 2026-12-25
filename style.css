@@ -1683,6 +1683,14 @@ button, a, summary { touch-action: manipulation; }
 }
 .finale.slimes .contact-btn:is(:hover, :focus-visible):not(.glued) .c-hint { opacity: 1; }
 .finale.slimes .contact-btn:focus-visible { outline: 3px solid var(--cream); outline-offset: 4px; }
+/* invito sulla goccia del cursore, solo la prima volta: "Clicca!" esce dallo slime e lo segue (posizione in script.js, "INVITO") */
+.ball-tip { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; will-change: translate; }
+.ball-tip b {
+  display: block; padding: 10px 18px; border-radius: 999px 999px 999px 6px; white-space: nowrap; background: #F4EEE2; color: #121318; font-size: 18px; font-weight: 700;
+  opacity: 0; scale: .3; transform-origin: 0 100%; transition: opacity .25s ease, scale .5s var(--ease-out);
+}
+.ball-tip.left b { border-radius: 999px 999px 6px 999px; transform-origin: 100% 100%; }
+.ball-tip.on b { opacity: 1; scale: 1; }
 /* avviso quando due contatti si attaccano */
 .pal-tip {
   position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; padding: 10px 16px; border-radius: 999px; white-space: nowrap;
