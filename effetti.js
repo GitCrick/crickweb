@@ -120,7 +120,7 @@ window.CrickFx = (() => {
   }
 
   /* ---------- Musica ----------
-     Brano originale (prove/musica-crick/componi.py), calmo, a 84 bpm. Parte solo se lo chiede chi visita, si scarica in quel momento,
+     Brano originale (prove/musica-crick/componi.py), calmo, a 84 bpm. Parte solo se lo chiede chi visita: dal tasto d'ingresso (music.play) o da quello in alto,
      si accende e si spegne come un nastro (parte lenta e grave, prende velocita'; spegnendo rallenta fino a fermarsi) e si ferma quando la scheda del browser non è davanti.
      Il cursore (.vol) appare solo passando col mouse sul tasto, a musica accesa.
      level = quanto batte adesso la cassa (0-1): le gocce dello sfondo respirano a tempo. */
@@ -134,9 +134,12 @@ window.CrickFx = (() => {
     const show = (on) => { btn.classList.toggle("on", on); if (box) box.classList.toggle("on", on); }; // le barrette restano finche' il nastro non si e' fermato
     // il volume al centro e' un sottofondo; l'orecchio sente i passi in basso molto piu' di quelli in alto, per questo la curva
     const volume = () => 1.35 * Math.pow(slider ? slider.value / 100 : 0.5, 1.6);
+    // il brano si scarica in anticipo mentre si e' fermi all'ingresso: cosi' parte insieme all'esplosione. Non con il risparmio dati acceso
+    let early = null;
+    const grab = async () => { const r = await fetch(btn.dataset.src); if (!r.ok) throw new Error("musica non trovata"); return r.arrayBuffer(); };
+    music.prepare = () => { if (!early && !(navigator.connection && navigator.connection.saveData)) { early = grab(); early.catch(() => { early = null; }); } };
     const load = async () => {
-      const r = await fetch(btn.dataset.src); if (!r.ok) throw new Error("musica non trovata");
-      const bytes = await r.arrayBuffer();
+      const bytes = await (early || grab()); early = null;
       const buf = await new Promise((ok, no) => ctx.decodeAudioData(bytes, ok, no));
       src = ctx.createBufferSource();
       src.buffer = buf; src.loop = true; src.loopStart = 0.15; src.loopEnd = 0.15 + LOOP; // ai lati c'è un pezzetto in più: il giro non si sente
@@ -190,6 +193,7 @@ window.CrickFx = (() => {
       if (!ctx || !music.on) return;
       drip(260, 980, 0, 0.16, 0.22);
     };
+    music.play = () => { if (!music.on) set(true); }; // va chiamata dentro a un clic, se no il browser la blocca
     btn.addEventListener("click", () => set(!music.on));
     if (slider) {
       const paint = () => { slider.style.setProperty("--v", slider.value + "%"); slider.setAttribute("aria-valuetext", slider.value + " per cento"); };
@@ -200,7 +204,7 @@ window.CrickFx = (() => {
     label(); btn.hidden = !(window.AudioContext || window.webkitAudioContext);
   }
   // bollicina che scoppia: si sente solo se la musica e accesa
-  music.pop = () => {};
+  music.pop = music.play = music.prepare = () => {};
   const btn = document.getElementById("music");
   if (btn) musicButton(btn);
   // colpo di luce su musica e giorno/notte: ogni tasto smette al suo primo clic, per tutta la visita.

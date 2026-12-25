@@ -1506,8 +1506,22 @@ html.on-ball .hero, html.on-ball .hero * { cursor: pointer; }
 .goo-full, .goo-full:hover { background: none; color: #121318; }
 
 /* caricamento di plasma: la pagina sotto resta nascosta finche' "Crick" non esplode, poi compare in dissolvenza */
-html.motion .loader.plasma { background: none; cursor: pointer; }
-.loader.plasma > * { display: none; }
+html.motion .loader.plasma { background: none; }
+.loader.plasma > :not(.ld-gate) { display: none; }
+/* ingresso: i due tasti sotto alla scritta. --fs = altezza delle lettere, la stessa di lava.size in script.js */
+.ld-gate {
+  --fs: min(42vw, 46svh); position: absolute; left: 0; right: 0; top: calc(50% + var(--fs) * .4 + 44px);
+  display: flex; flex-direction: column; align-items: center; gap: 10px; transition: opacity .45s ease, translate .6s var(--ease-out);
+}
+.ld-gate[hidden] { display: flex; visibility: hidden; opacity: 0; translate: 0 14px; }
+.ld-gate.bye { opacity: 0; translate: 0 10px; pointer-events: none; transition-duration: .22s; }
+.ld-enter { align-self: center; min-height: 56px; padding-inline: 34px; font-size: 18px; background: #F4EEE2; color: #121318; }
+.ld-quiet {
+  min-height: 44px; padding: 8px 16px; border: 0; background: none; color: var(--hot); font: inherit; font-size: 16px; cursor: pointer; opacity: .78;
+  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; transition: opacity .2s ease, text-decoration-color .2s ease;
+}
+.ld-quiet:hover { opacity: 1; text-decoration-color: currentColor; }
+.ld-gate button:focus-visible { outline: 3px solid var(--hot); outline-offset: 4px; border-radius: 999px; }
 /* solo quello che si vede: far comparire anche le sezioni piu' in basso costava ~80 ms sul telefono, a meta' esplosione */
 html.intro-on :is(.nav, .sound, .tema, .hero, .works .vf-side h2, .works-note, .vf-dots) { opacity: 0; pointer-events: none; }
 html.intro-out :is(.nav, .sound, .tema, .hero, .works .vf-side h2, .works-note, .vf-dots) { transition: opacity .7s ease; }

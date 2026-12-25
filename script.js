@@ -239,18 +239,37 @@ if (mailBtn) {
   try { firstVisit = !sessionStorage.getItem("cs-intro"); sessionStorage.setItem("cs-intro", "1"); } catch (_) { /* memoria bloccata: mostro il caricamento */ }
   // nell'anteprima (localhost) o con ?intro nel link si vede sempre, così Cristian può riguardarlo
   if (location.hostname === "localhost" || location.hostname === "127.0.0.1" || /[?&]intro\b/.test(location.search)) firstVisit = true;
-  // connessione lenta: chi ha già aspettato più di 2 secondi vede subito la pagina, senza schermata iniziale
-  if (performance.now() > 2000 && !/[?&]intro\b/.test(location.search)) firstVisit = false;
+  // connessione molto lenta: chi ha già aspettato più di 5 secondi vede subito la pagina, senza schermata iniziale
+  if (performance.now() > 5000&& !/[?&]intro\b/.test(location.search)) firstVisit = false;
   const intro = gsap.timeline();
   const small = matchMedia("(max-width: 860px)").matches;
   let lava = null; // la parola di plasma (solo se si vede il caricamento)
+  let waiting = false; // si sta aspettando il clic d'ingresso
   if (!firstVisit) {
     loader.style.display = "none";
     // la timeline resta "accesa" qualche secondo, così l'entrata del titolo si aggancia anche se i font arrivano dopo
     intro.addLabel("open", 0.05).add(reveal, 0).to({}, { duration: 3 }, 0);
   } else {
-    const OPEN = 1.3, simple = $("#ld-word"); // OPEN = il momento dell'esplosione, in secondi (prima 1,65)
+    const OPEN = 1.3, FORM = 0.46, simple = $("#ld-word"); // FORM = la scritta è formata e si aspetta il clic, OPEN = l'esplosione, in secondi (senza contare l'attesa)
     loader.classList.add("loader-on");
+    /* INGRESSO: la scritta si forma e resta lì a respirare finché non si clicca un tasto. Il clic la fa esplodere e, se si vuole, accende la musica:
+       i browser la lasciano suonare solo dopo un clic. Intanto, a schermo fermo, si preparano gli oggetti 3D e si scarica il brano */
+    const gate = $("#ld-gate"), enter = $("#ld-enter"), below = [...document.body.children].filter((el) => el !== loader && !/^(SCRIPT|NOSCRIPT)$/.test(el.tagName));
+    let idle = null;
+    const askIn = () => {
+      waiting = true; gate.hidden = false; below.forEach((el) => { el.inert = true; }); // la tastiera non deve finire nella pagina nascosta
+      enter.focus({ preventScroll: true });
+      idle = gsap.timeline({ repeat: -1, yoyo: true, defaults: { duration: 1.5, ease: "sine.inOut" } }).to(lava, { swell: 0.0085, shake: 0.26, zoom: 1.025, mess: 0.3 });
+      setTimeout(() => { if (window.CrickSlime) CrickSlime.calmDown(); if (window.CrickFx) CrickFx.music.prepare(); }, 250);
+    };
+    const goIn = (sound) => {
+      if (!waiting) return;
+      waiting = false; idle.kill(); gate.classList.add("bye"); below.forEach((el) => { el.inert = false; });
+      if (sound && window.CrickFx) CrickFx.music.play();
+      intro.play(); setTimeout(forceOpen, 5000);
+    };
+    enter.addEventListener("click", () => goIn(true));
+    $("#ld-quiet").addEventListener("click", () => goIn(false));
     if (lenis) lenis.stop();
     lava = {
       text: "Crick", font: "italic 400 $ 'Instrument Serif'", size: (w, h) => Math.min(w * 0.42, h * 0.46),
@@ -261,6 +280,7 @@ if (mailBtn) {
         if (ok) { loader.classList.add("plasma"); root.classList.add("intro-on"); } else lava.on = 0;
         intro
           .addLabel("open", OPEN)
+          .addPause(FORM, askIn)
           .add(reveal, ok ? OPEN + 0.05 : "open");
         if (ok) {
           intro
@@ -288,8 +308,6 @@ if (mailBtn) {
             .to(lava, { zoom: 1.7, shake: 1.6, duration: 0.5, ease: "sine.out" }, "open")
             .add(close, OPEN + 0.5)
             .add(() => root.classList.remove("intro-out"), OPEN + 1.2);
-          // chi clicca o tocca la fa esplodere subito
-          loader.addEventListener("pointerdown", () => { if (intro.time() < OPEN - 0.12) intro.time(OPEN - 0.12); }, { once: true });
         } else {
           intro
             .fromTo(simple, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0)
@@ -304,12 +322,13 @@ if (mailBtn) {
     intro.addLabel("open", OPEN).pause();
   }
   function close() { loader.classList.remove("loader-on"); loader.style.display = "none"; if (lenis) lenis.start(); }
-  // sicurezza: se qualcosa rallenta, dopo 6 secondi la pagina si apre comunque
-  setTimeout(() => {
-    if (loader.style.display === "none") return;
+  // sicurezza: se qualcosa si blocca (prima che compaia il tasto, o dopo averlo premuto) la pagina si apre comunque. Finché si aspetta il clic no
+  function forceOpen() {
+    if (waiting || loader.style.display === "none") return;
     intro.play().progress(1); if (lava) { lava.on = 0; if (lava.boom < 0) lava.boom = 9; }
     root.classList.remove("intro-on"); reveal(); close();
-  }, 6000);
+  }
+  setTimeout(forceOpen, 6000);
 
   /* ---------- Titolo: "Basta siti" cade, "tutti" frena di lato e poi cambia font, "uguali." spunta.
        Col mouse le lettere delle altre righe si ingrassano (vedi effetti.js) ---------- */
@@ -428,7 +447,7 @@ if (mailBtn) {
     // di ognuno (la prima è la goccia del mouse, che torna a galla)
     const LOGOS = small
       ? [[.88, .47, .062], [.10, .13, .070], [.52, .05, .046], [.90, .17, .080], [.70, .30, .050], [.12, .38, .056], [.40, .22, .040], [.93, .70, .054], [.07, .64, .046], [.80, .89, .060]]
-      : [[.50, .845, .034], [.09, .20, .070], [.22, .07, .040], [.91, .26, .078], [.79, .09, .046], [.05, .50, .050], [.30, .85, .030], [.95, .60, .056], [.08, .76, .060], [.71, .84, .040]];
+      : [[.50, .845, .034], [.09, .20, .070], [.36, .40, .040], [.91, .26, .078], [.79, .09, .046], [.05, .50, .050], [.30, .85, .030], [.62, .48, .056], [.08, .76, .060], [.90, .84, .040]]; // il terzo e l'ottavo stanno dietro al titolo
     const FAR = -3; // fuori dallo schermo: la goccia non si vede
     // la bolla del mouse: al primo clic diventa un cuore che batte, al secondo e al terzo cresce, al quarto fa pop:
     // escono cuoricini e goccine, che poi rientrano e tornano una bolla. Poi si ricomincia.
@@ -777,18 +796,12 @@ if (mailBtn) {
     const PAIRS = small ? 2 : 3; // quante coppie possono cercarsi insieme
     let born = 0, pairs = [], rest = 0.2; // pairs = i due (o quattro) che si stanno cercando per fondersi: [grande, piccolo, secondi che restano]
     const mateOf = (o) => { const p = pairs.find((q) => q[0] === o || q[1] === o); return p ? (p[0] === o ? p[1] : p[0]) : null; };
-    const finale = $("#finale-line");
     // of = pallina da cui si è staccato questo pezzetto, bits = quanti pezzetti ha in giro, back = secondi prima di tornare
     const newBall = ([hx, hy, r]) => ({ hx, hy, r, r0: r, R: r, x: null, y: 0, vx: 0, vy: 0, size: 1, grow: 0, spin: 0, over: false, into: null, m: 0, away: false, d: 0, D: 1, sp: 0, ox: 0, oy: 0, stay: 0, free: 0, soft: 1, of: null, bits: 0, back: 0, blob: null, done: false });
     let balls = LOGOS.map(newBall);
     const moveLogos = (t, s) => {
       const w = view.clientWidth, h = view.clientHeight;
       side.x = Math.sqrt(w / h); side.y = 1 / side.x; side.px = Math.sqrt(w * h);
-      let keep = null;
-      if (!small && finale) {
-        const v = view.getBoundingClientRect(), f = finale.getBoundingClientRect(), half = Math.min(f.width / 2, f.height * 3.1), mid = f.left + f.width / 2 - v.left;
-        keep = { l: (mid - half) / side.px, r: (mid + half) / side.px, t: (f.top - v.top) / side.px, b: (f.bottom - v.top + 60) / side.px };
-      }
       if (born < 0.1) balls.forEach((o) => { if (o.of) o.done = true; o.r = o.r0; o.bits = 0; }); // fuori dai contatti tornano tutte intere
       if (balls.some((o) => o.done)) {
         balls.forEach((o) => { if (o.done) o.blob.ball = null; });
@@ -818,7 +831,8 @@ if (mailBtn) {
         return false;
       });
       balls.forEach((o, i) => {
-        const hx = o.of ? o.of.x : o.hx * side.x, hy = o.of ? o.of.y : o.hy * side.y; // la casa di un pezzetto è la sua pallina
+        // la casa si sposta piano: così nel tempo i loghi passano anche dietro al titolo. Quella di un pezzetto è la sua pallina
+        const hx = o.of ? o.of.x : clamp(0.05, 0.95, o.hx + 0.17 * Math.sin(t * 0.11 + i * 1.9)) * side.x, hy = o.of ? o.of.y : clamp(0.06, 0.94, o.hy + 0.14 * Math.sin(t * 0.09 + i * 2.6)) * side.y;
         o.spin *= Math.exp(-2.6 * s);
         if (o.x === null || born < 0.1) { o.x = hx; o.y = hy; o.vx = o.vy = 0; o.into = null; o.m = 0; pairs = []; rest = 0.2; }
         if (o.into) { // dentro un altro: d = distanza tra i centri, D = distanza a cui si toccano, m = quanto è assorbito (0-1)
@@ -832,7 +846,6 @@ if (mailBtn) {
               const g = w + k * Math.PI / 8, x = a.x + Math.cos(g) * o.D * 1.7, y = a.y + Math.sin(g) * o.D * 1.7;
               let free = Math.min(x, side.x - x, y, side.y - y) - o.r;
               balls.forEach((q) => { if (q !== o && q !== a && !q.into) free = Math.min(free, Math.hypot(x - q.x, y - q.y) - (o.r + q.R) * 1.6); });
-              if (keep) free = Math.min(free, Math.hypot(x - clamp(keep.l, keep.r, x), y - clamp(keep.t, keep.b, y)) - o.r * 1.7);
               free = Math.min(free, 0.04) + 0.015 * Math.cos(g - w);
               if (free > top) { top = free; o.ox = Math.cos(g); o.oy = Math.sin(g); }
             }
@@ -856,12 +869,6 @@ if (mailBtn) {
           const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy) || 1e-4, gap = (o.R + q.R) * 1.6 - d;
           if (gap > 0) { ax += dx / d * gap * 9; ay += dy / d * gap * 9; }
         });
-        // su PC girano attorno al titolo dei contatti, così resta leggibile
-        if (keep) {
-          const cx = clamp(keep.l, keep.r, o.x), cy = clamp(keep.t, keep.b, o.y), dx = o.x - cx, dy = o.y - cy, d = Math.hypot(dx, dy), gap = o.R * 1.7 - d;
-          if (d < 1e-4) ax += (o.x < (keep.l + keep.r) / 2 ? -1 : 1) * 0.9; // finito dentro: esce dal lato più vicino
-          else if (gap > 0) { ax += dx / d * gap * 16; ay += dy / d * gap * 16; }
-        }
         // si scansano dai tasti dei contatti, che sono più grossi e non si mescolano
         if (pals.on) for (let k = 0; k < 4; k++) {
           const dx = o.x - pals.at[k * 4], dy = o.y - pals.at[k * 4 + 1], d = Math.hypot(dx, dy) || 1e-4, gap = o.R * 1.12 + pals.at[k * 4 + 2] * 1.06 - d;
@@ -1080,6 +1087,7 @@ if (mailBtn) {
     const cta = $(".nav-cta"), main = $(".hero-actions .btn");
     if (cta) CrickSlime.button(cta, gsap.ticker, { beat });
     if (main) CrickSlime.button(main, gsap.ticker, { full: true, beat });
+    if (firstVisit) CrickSlime.button($("#ld-enter"), gsap.ticker, { full: true });
   }
 
   /* ---------- 4. Pulsanti magnetici ---------- */
