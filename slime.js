@@ -255,10 +255,14 @@ void main() {
   }
   vec3 done = mix(bg, body, m);
   ${opt.pals ? `if (pals > .5) {   // stanno sopra a tutto e non sono campi di forza: tra loro e con i loghi rimbalzano senza mai mescolarsi, tranne i due attaccati
-    float D = 9., S = 0., k = .001, lamp = 0., Sl = 0.; vec2 o = vec2(0.), So = vec2(0.); vec3 ca = vec3(0.), cb = vec3(0.), Sa = vec3(0.), Sb = vec3(0.);
+    float D = 9., S = 0., k = .001, lamp = 0., Sl = 0.; vec2 o = vec2(0.), So = vec2(0.); vec3 ca = vec3(0.), cb = vec3(0.), halo = vec3(0.), Sa = vec3(0.), Sb = vec3(0.);
     for (int i = 0; i < 4; i++) {
       float R = pal[i].z; vec2 v = p - pal[i].xy;
-      if (R < .002 || dot(v, v) > R * R * 4.) continue;
+      if (R < .002) continue;
+      // luce attorno: accesa piano sotto alla freccia, sfuma fino a zero prima di finire, senza bordi
+      float g0 = max(0., 1. - max(length(v) - R * .9, 0.) / (R * 2.4)), on = pax[i].z * (.92 + .08 * sin(t * 2.4));
+      halo += mix(pca[i], vec3(1.), .12) * g0 * g0 * g0 * (.34 * g0 * g0 * g0 + .22) * on;
+      if (dot(v, v) > R * R * 4.) continue;
       vec2 u = pax[i].xy; float a = dot(v, u), c = dot(v, vec2(-u.y, u.x)), z = pal[i].w;
       a /= 1. - z; c /= 1. + .6 * z; v = a * u + c * vec2(-u.y, u.x);
       float n = float(i) * 2.1;
@@ -268,14 +272,14 @@ void main() {
       else if (d < D) { D = d; o = v / R; ca = pca[i]; cb = pcb[i]; lamp = pax[i].z; }
     }
     if (S > 0.) { float d = -k * log(S); if (d < D) { D = d; o = So / S; ca = Sa / S; cb = Sb / S; lamp = Sl / S; } }
+    done = mix(done + halo * (1. - day), mix(done, halo / (max(halo.r, max(halo.g, halo.b)) + 1e-4), min(.55, max(halo.r, max(halo.g, halo.b)) * 1.2)), day);
     if (D < .2) {
       vec3 m3 = vec3(o.x, -o.y, sqrt(max(.03, 1. - dot(o, o)))); float l = max(dot(m3, L), 0.), s = max(dot(reflect(vec3(0., 0., -1.), m3), normalize(vec3(-.80, .92, .22))), 0.);
       vec3 q3 = mix(ca, cb, smoothstep(-.55, .95, dot(o, vec2(.55, .78)) + .10 * sin(o.x * 3. + t * .6)));
       q3 = mix(q3, mix(ca, vec3(1.), .45), .5 * exp(-3.4 * dot(o + vec2(.45, .55), o + vec2(.45, .55))));
-      q3 = q3 * (.50 + .55 * l) + q3 * .45 * pow(max(1. - m3.z, 0.), 1.6) + pow(s + 1e-4, 9.) * .12 + q3 * .22 * lamp;
+      q3 = q3 * (.50 + .55 * l) + q3 * .45 * pow(max(1. - m3.z, 0.), 1.6) + pow(s + 1e-4, 9.) * .12 + mix(ca, vec3(1.), .25) * .30 * lamp * exp(-1.6 * dot(o, o));
       q3 += clamp((s - .975) / .02, 0., 1.) * .5;
       float px = 1.1 / unit;
-      done += ca * exp(-max(D, 0.) * 26.) * (.10 + .14 * lamp) * (1. - day);
       done *= 1. - .22 * exp(-max(D, 0.) * 40.) * day;
       done = mix(done, q3, smoothstep(px, -px, D));
     }
@@ -300,9 +304,9 @@ void main() {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.bindFramebuffer(gl.FRAMEBUFFER, tfb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, test, 0); back();
       // il primo disegno di ognuno e sempre lento: si fa adesso, uno alla volta, prima che servano
-      for (const u of m3) { await new Promise((ok) => setTimeout(ok, 60)); if (U !== now) return; paintModel(u, tfb, T, ic.spinA); back(); }
+      for (const u of m3) { await new Promise((ok) => setTimeout(ok, 24)); if (U !== now) return; paintModel(u, tfb, T, ic.spinA); back(); }
       const time = (n) => { gl.bindFramebuffer(gl.FRAMEBUFFER, tfb); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot1); const a = performance.now(); for (let i = 0; i < n; i++) paintModel(m3[0], tfb, T, ic.spinA); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot1); const v = performance.now() - a; back(); return v; };   // in tutto, attesa compresa
-      let cost = 99; for (let i = 0; i < 4; i++) { await new Promise((ok) => setTimeout(ok, 60)); if (U !== now) return; cost = Math.min(cost, Math.max(0, time(14) - time(2)) / 12); }
+      let cost = 99; for (let i = 0; i < 4; i++) { await new Promise((ok) => setTimeout(ok, 24)); if (U !== now) return; cost = Math.min(cost, Math.max(0, time(14) - time(2)) / 12); }
       ic.side = clamp(ic.sides[0], ic.sides[1], Math.round(T * Math.sqrt(7 / Math.max(cost, 0.05)) / 32) * 32);
       if (cost < 1.2) { opt.pixels = ic.sharp; resize(); }   // scheda veloce: anche lo sfondo sale di definizione
       gl.deleteFramebuffer(tfb); gl.deleteTexture(test);
@@ -347,12 +351,12 @@ void main() {
     let U = null, W = 0, H = 0, unit = 1, visible = false, blank = false;
     const pos = new Float32Array(N * 4), colors = new Float32Array(N * 3), logos = new Float32Array(N * 3);
     // tetto ai pixel (1 milione se non detto): nitido, ma leggero anche su schermi grandi
-    const resize = () => {
+    const resize = () => { blank = true; };   // cambiare misura svuota la tela (un lampo nero): si fa solo un attimo prima di ridisegnarla, vedi fit
+    const fit = () => {
       const w = host.offsetWidth, h = host.offsetHeight;
       const k = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt((opt.pixels || 1.0e6) / (w * h))) * quality.k;
       const nw = Math.round(w * k), nh = Math.round(h * k);
       if (!U || (nw === W && nh === H)) return;
-      blank = true;   // cambiare misura svuota la tela: va ridisegnata subito
       W = cv.width = nw; H = cv.height = nh; unit = Math.sqrt(W * H);
       gl.viewport(0, 0, W, H); gl.uniform2f(U.res, W, H); gl.uniform1f(U.unit, unit);
     };
@@ -364,7 +368,7 @@ void main() {
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      sendIcons(); W = 0; resize(); return true;
+      sendIcons(); W = 0; fit(); blank = true; return true;
     };
     cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); U = null; });
     cv.addEventListener("webglcontextrestored", setup);
@@ -392,7 +396,8 @@ void main() {
     new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }).observe(host);
     ticker.add((t, dt) => {
       if (!visible || !U || !(dt = beat(dt, (opt.lock && opt.lock()) || blank))) return;   // lock = va disegnata a ogni fotogramma, per restare attaccata alla pagina
-      blank = false; step(t, dt);
+      if (blank) { blank = false; fit(); }
+      step(t, dt);
       let n = 0; // solo quelle accese (b.off = goccia di scorta), una di fila all'altra
       blobs.forEach((b, i) => {
         if (b.off) return;
