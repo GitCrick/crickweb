@@ -643,8 +643,13 @@ if (mailBtn) {
       glide(sign, "boom", burst, step, 0.32, 0.9); glide(sign, "sum", aim, step);
       if (sign.boom >= 1) sign.sum = 1; // già oltre: risalendo la scritta è pronta a ricomporsi
       if (sign.sum <= 0 || sign.boom >= 1) { plasma.on = 0; land(); return; }
-      const s = sign.sum, wide = Math.min(w * (small ? 0.94 : 0.52), h * 1.2) / px, up = silk((s - 0.4) / 0.6), e = sign.boom;
-      const cx = small ? w / 2 : Math.min(Math.max(r.left + r.width / 2, r.left + wide * px * 0.5 - 36), w - wide * px * 0.54), cy = at * h, kx = Math.sqrt(w / h);
+      if (sign.w !== r.width || (sign.wait -= dt) < 0) { // PC: la scritta sta dentro alla descrizione. Si misurano le righe vere, più corte del loro riquadro
+        sign.w = r.width; sign.wait = 1000;
+        const g = document.createRange(); g.selectNodeContents(hello); const lines = [...g.getClientRects()].filter((q) => q.width > 1);
+        sign.len = Math.max(...lines.map((q) => q.right)) - r.left;
+      }
+      const s = sign.sum, wide = (small ? Math.min(w * 0.94, h * 1.2) : sign.len * 0.96) / px, up = silk((s - 0.4) / 0.6), e = sign.boom;
+      const cx = small ? w / 2 : r.left + sign.len * 0.475, cy = at * h, kx = Math.sqrt(w / h);
       plasma.cx = cx; plasma.cy = cy; plasma.zoom = wide / plasma.len; plasma.per = plasma.zoom / wide;
       // esplosione: prima le lettere si gonfiano e tremano, poi si ritirano in cinque punti da cui partono i pezzi
       const fat = silk(e / 0.2), gone = silk((e - 0.13) / 0.15);
@@ -663,6 +668,7 @@ if (mailBtn) {
         const out = 1 - (1 - u) ** 3, back = silk((u - 0.2) / 0.8), ox = ax + Math.cos(a) * wideness * out, oy = ay + Math.sin(a) * wideness * 0.8 * out;
         return dodge(ox + (zx - ox) * back, oy + (zy - oy) * back, 4 * u * (1 - u));
       };
+      const aura = small ? 0 : 0.055; // PC: spazio libero attorno alla scritta, le altre gocce non la toccano
       const seat = (n) => X + (n / 4 - 0.5) * wide * 0.8;
       blobs.forEach((b, i) => {
         if (b.follow) return;
@@ -672,10 +678,10 @@ if (mailBtn) {
           x += (seat(i >> 1) - x) * pull; y += (Y - y) * pull;
           b.r += (0.06 - b.r) * pull; b.a = Math.min(b.a, Math.max(1 - ramp((s - 0.6) / 0.32), wake));
         } else if (i % 4 === 2) { // bollicina lì attorno
-          const a = t * 0.12 + i * 1.05; x += (X + Math.cos(a) * wide * 0.66 - x) * pull; y += (Y + Math.sin(a) * wide * 0.46 - y) * pull; // giro largo: non copre le lettere
+          const a = t * 0.12 + i * 1.05; x += (X + Math.cos(a) * (wide * 0.66 + aura) - x) * pull; y += (Y + Math.sin(a) * (wide * 0.46 + aura) - y) * pull; // giro largo: non copre le lettere
           b.r += (0.026 + 0.004 * i - b.r) * pull;
         } else { // le altre si scansano, così le lettere si leggono
-          const dx = x - X, dy = (y - Y) * 1.6, far = Math.hypot(dx, dy) || 1e-4, push = Math.max(0, wide * 0.55 + b.r * 1.5 - far) * pull / far;
+          const dx = x - X, dy = (y - Y) * 1.6, far = Math.hypot(dx, dy) || 1e-4, push = Math.max(0, wide * 0.55 + aura + b.r * 1.5 - far) * pull / far;
           x += dx * push; y += dy * push / 1.6;
         }
         if (u > 0) {
@@ -1051,6 +1057,7 @@ if (mailBtn) {
       moveIcons(t, dt, thump);
       movePals(t, Math.min(0.04, dt / 1000));
       if (born > 0) moveLogos(t, Math.min(0.05, dt / 1000));
+      opt.fine = small && born > 0 ? 1.32e6 : 0; // telefono: nei contatti lo sfondo diventa più nitido, come le icone. Qui non ci sono oggetti 3D né scritta: ce la fa
       opt.calm = ramp((born - 0.6) / 1.8); opt.dim += (1 - opt.dim) * opt.calm;
       const logo = (b, i) => {
         if (born <= 0) { opt.logo[i * 3] = opt.logo[i * 3 + 2] = 0; return; }

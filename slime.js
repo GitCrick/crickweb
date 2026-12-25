@@ -178,6 +178,7 @@ void main() {
   float ico = 0., shade = 1.; vec3 n3 = vec3(0., 0., 1.);
   float glass = 0.;   // quanto qui c e l elmetto, che lascia vedere la parete dietro
   ${opt.icons ? `vec3 n4 = vec3(0.); float sh = 0., cr = 0.;
+  float w0 = 0., w1 = 0., q0 = 0., q1 = 0., e0 = 0., e1 = 0.; vec2 g0 = vec2(0.), g1 = vec2(0.); vec3 a0 = vec3(0.), a1 = vec3(0.);
   for (int j = 0; j < 2; j++) {   // gli oggetti delle attivita: altri due campi di forza, cosi nascono dalle gocce e se si toccano si fondono
     vec4 o = j == 0 ? icon : icon2; if (o.z <= .002) continue;
     who = float(j);
@@ -190,12 +191,15 @@ void main() {
       float w = .333 * exp(d < 0. ? -d * 30. : -d * 9.) * (1. - smoothstep(.08, .18, d)) * (1. - smoothstep(.55, .645, far));
       vec2 gd = vec2(model(v + vec2(.006, 0.)).z - m.z, model(v + vec2(0., .006)).z - m.z) * .25 / .006;
       gd = vec2(c1 * gd.x - s1 * gd.y, s1 * gd.x + c1 * gd.y) / o.z;
-      f += w; g -= w * (d < 0. ? 30. : 9.) * gd; tiny += w; col += w * (j == 0 ? tint : tint2); ico += w;
+      gd *= d < 0. ? 30. : 9.;
       vec2 a = m.xy * 2. - 1.; a = vec2(c1 * a.x + s1 * a.y, c1 * a.y - s1 * a.x);
-      n4 += w * vec3(a, sqrt(max(.02, 1. - dot(a, a)))); cr += w * crisp; glass += w * see;
-      sh += w * mix(mix(.42, 1., m.w), .30 + 1.05 * m.w, see);
+      vec3 up = vec3(a, sqrt(max(.02, 1. - dot(a, a)))); float lum = mix(mix(.42, 1., m.w), .30 + 1.05 * m.w, see);
+      if (j == 0) { w0 = w; g0 = gd; a0 = up; q0 = crisp; e0 = lum; } else { w1 = w; g1 = gd; a1 = up; q1 = crisp; e1 = lum; }
     }
   }
+  if (clear > 0.) { float s2 = smoothstep(-.12, .12, w1 - w0); w0 *= 1. - s2; w1 *= s2; }   // l elmetto non si mescola con l oggetto degli esempi: in ogni punto vince il piu vicino, cosi non colano uno sull altro
+  ico = w0 + w1; f += ico; tiny += ico; g -= w0 * g0 + w1 * g1; col += w0 * tint + w1 * tint2;
+  n4 = w0 * a0 + w1 * a1; cr = w0 * q0 + w1 * q1; sh = w0 * e0 + w1 * e1; glass = w1 * clear;
   if (ico > 1e-5) { n3 = normalize(n4); shade = sh / ico; crisp = cr / ico; glass /= ico; }
   f += 1e-6; ico /= f; shade = mix(1., shade, ico);` : ""}
   col /= f; g /= f; tiny = .12 * tiny / f;
@@ -217,7 +221,7 @@ void main() {
   body += ico * pow(s, 30.) * .22 * calmo;
   body += clamp((s - .975) / .02, 0., 1.) * .55 * vec3(1., .97, .92) * calmo;
   float near = min(f / .333, 1.);
-  vec3 bg = vec3(.0706, .0745, .0941) + col * near * near * .10; // alone leggero intorno
+  vec3 bg = vec3(.0706, .0745, .0941) + col * near * near * .10 * (1. - .8 * calm); // alone leggero intorno
   float lit = mix(dim, 1., ico * .35); body *= lit;   // la sagoma e un po piu accesa delle gocce
   if (day > 0.) {   // di giorno: gelatina chiara e piena di luce, che si schiarisce dove c e da leggere
     vec3 c2 = mix(col, vec3(1.), .20), paper = vec3(.9255, .9294, .9608);
@@ -230,14 +234,14 @@ void main() {
     float rim = max(1. - n.z, 0.) * 1.0, pass = smoothstep(.15, 1., dot(n, normalize(vec3(.5, -.72, .42))));
     body = mix(body, mix(bg, body, mix(mix(.52, .40, glass), .97, min(rim * 1.5, 1.))) + col * pass * mix(.16, .10, day) * lit + pow(s + 1e-4, 14.) * .10, ico * (1. - melt));   // finche si scioglie torna piena come le gocce
   }
-  if (calm > 0.) {
+  if (calm > 0. && m > 0.) {   // fuori dalle palline non serve: si risparmia
     // o = punto dentro la sfera, da -1 a 1. Tra due gocce che si toccano e una via di mezzo: cosi si fondono senza tagli
-    vec2 o = vec2(0.), oc = vec2(9.); float mark = 0., best = 0., tilt = 0., face = 0., sum = 1e-12;
+    vec2 o = vec2(0.), oc = vec2(9.); float mark = 0., best = 0., tilt = 0., face = 0., big = .055, sum = 1e-12;
     for (int i = 0; i < ${N}; i++) {
       if (i >= used) break;
       vec2 v = (q - b[i].xy) / b[i].z; float e = exp(-dot(v, v)), w = e * e * e;
       sum += w; o += w * v; mark += w * logo[i].x;
-      if (e > best) { best = e; oc = v; tilt = logo[i].y; face = logo[i].z; }   // la C e quella della goccia piu vicina
+      if (e > best) { best = e; oc = v; tilt = logo[i].y; face = logo[i].z; big = b[i].z; }   // la C e quella della goccia piu vicina
     }
     o /= sum; mark /= sum;
     vec3 m3 = vec3(o.x, -o.y, sqrt(max(.03, 1. - dot(o, o))));   // qui e una sfera vera
@@ -248,7 +252,7 @@ void main() {
     o = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * oc;
     float a = min(abs(atan(o.y, -o.x)), 2.31);                // la C del logo: arco aperto a destra e puntino
     float ink = min(length(o - .41 * vec2(-cos(a), sin(a) * (o.y < 0. ? -1. : 1.))) - .13, length(o - vec2(.432, .038)) - .122);
-    float px = 1.2 / (unit * .055);
+    float px = 1. / (unit * big);   // un pixel, misurato sulla grandezza vera della pallina: la C resta netta
     ball = mix(ball, vec3(.957, .933, .886) * (.80 + .22 * l), face * (1. - smoothstep(-px, px, ink)));
     ball += clamp((s - .975) / .02, 0., 1.) * .45;
     body = mix(body, ball, mark);
@@ -353,13 +357,13 @@ void main() {
       if (two) paintModel(m3[ic.morph[1]], maps[1].fb, S, ic.spinB);   // tra una foto e l altra si vedono tutti e due
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(U.pr);
     };
-    let U = null, W = 0, H = 0, unit = 1, visible = false, blank = false;
+    let U = null, W = 0, H = 0, unit = 1, visible = false, blank = false, fine = 0;
     const pos = new Float32Array(N * 4), colors = new Float32Array(N * 3), logos = new Float32Array(N * 3);
     // tetto ai pixel (1 milione se non detto): nitido, ma leggero anche su schermi grandi
     const resize = () => { blank = true; };   // cambiare misura svuota la tela (un lampo nero): si fa solo un attimo prima di ridisegnarla, vedi fit
     const fit = () => {
       const w = host.offsetWidth, h = host.offsetHeight;
-      const k = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt((opt.pixels || 1.0e6) / (w * h))) * quality.k;
+      const k = Math.min(window.devicePixelRatio || 1, opt.fine ? 2 : 1.5, Math.sqrt((opt.fine || opt.pixels || 1.0e6) / (w * h))) * quality.k;
       const nw = Math.round(w * k), nh = Math.round(h * k);
       if (!U || (nw === W && nh === H)) return;
       W = cv.width = nw; H = cv.height = nh; unit = Math.sqrt(W * H);
@@ -403,6 +407,7 @@ void main() {
       if (!visible || !U || !(dt = beat(dt, (opt.lock && opt.lock()) || blank))) return;   // lock = va disegnata a ogni fotogramma, per restare attaccata alla pagina
       if (blank) { blank = false; fit(); }
       step(t, dt);
+      if ((opt.fine || 0) !== fine) { fine = opt.fine || 0; blank = true; }   // cambia la nitidezza (contatti sul telefono): dal prossimo fotogramma
       let n = 0; // solo quelle accese (b.off = goccia di scorta), una di fila all'altra
       blobs.forEach((b, i) => {
         if (b.off) return;
