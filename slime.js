@@ -246,8 +246,8 @@ void main() {
     ball = mix(ball, vec3(1., .78, .64), .55 * exp(-3.2 * dot(o + vec2(.42, .5), o + vec2(.42, .5))));
     ball = ball * (.52 + .55 * l) + ball * .35 * pow(max(1. - m3.z, 0.), 1.6) + pow(s, 9.) * .14;
     o = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * oc;
-    float a = min(abs(atan(o.y, -o.x)), 2.41);                // la C del logo: arco aperto a destra e puntino
-    float ink = min(length(o - .45 * vec2(-cos(a), sin(a) * (o.y < 0. ? -1. : 1.))) - .097, length(o - vec2(.431, 0.)) - .119);
+    float a = min(abs(atan(o.y, -o.x)), 2.31);                // la C del logo: arco aperto a destra e puntino
+    float ink = min(length(o - .41 * vec2(-cos(a), sin(a) * (o.y < 0. ? -1. : 1.))) - .13, length(o - vec2(.432, .038)) - .122);
     float px = 1.2 / (unit * .055);
     ball = mix(ball, vec3(.957, .933, .886) * (.80 + .22 * l), face * (1. - smoothstep(-px, px, ink)));
     ball += clamp((s - .975) / .02, 0., 1.) * .45;
@@ -265,11 +265,16 @@ void main() {
       if (dot(v, v) > R * R * 4.) continue;
       vec2 u = pax[i].xy; float a = dot(v, u), c = dot(v, vec2(-u.y, u.x)), z = pal[i].w;
       a /= 1. - z; c /= 1. + .6 * z; v = a * u + c * vec2(-u.y, u.x);
+      vec3 A = pca[i], B = pcb[i];
+      if (i == 1) {   // Instagram: la sua sfumatura, dal giallo in basso a sinistra al blu in alto
+        float h = length(v / R * .5 + .5 - vec2(.27, 1.04)) / 1.22;
+        A = mix(vec3(1., .86, .42), vec3(.99, .36, .26), smoothstep(.06, .42, h)); A = mix(A, vec3(.87, .15, .58), smoothstep(.38, .62, h)); A = mix(A, vec3(.36, .33, .90), smoothstep(.62, .96, h)); B = A;
+      }
       float n = float(i) * 2.1;
       v += R * vec2(.030 * sin(v.y / R * 2.6 + t * 1.3 + n) + .012 * sin(v.y / R * 5.1 - t * 1.7), .030 * cos(v.x / R * 2.4 - t * 1.1 + n) + .012 * cos(v.x / R * 4.7 + t * 1.5));
       float d = length(v) - R;
-      if (pax[i].w > .5) { k = R * mix(.015, .24, pglue); float w = exp(clamp(-d / k, -30., 30.)); S += w; So += w * v / R; Sa += w * pca[i]; Sb += w * pcb[i]; Sl += w * pax[i].z; }
-      else if (d < D) { D = d; o = v / R; ca = pca[i]; cb = pcb[i]; lamp = pax[i].z; }
+      if (pax[i].w > .5) { k = R * mix(.015, .24, pglue); float w = exp(clamp(-d / k, -30., 30.)); S += w; So += w * v / R; Sa += w * A; Sb += w * B; Sl += w * pax[i].z; }
+      else if (d < D) { D = d; o = v / R; ca = A; cb = B; lamp = pax[i].z; }
     }
     if (S > 0.) { float d = -k * log(S); if (d < D) { D = d; o = So / S; ca = Sa / S; cb = Sb / S; lamp = Sl / S; } }
     done = mix(done + halo * (1. - day), mix(done, halo / (max(halo.r, max(halo.g, halo.b)) + 1e-4), min(.55, max(halo.r, max(halo.g, halo.b)) * 1.2)), day);
@@ -915,7 +920,7 @@ void main() {
     ticker.add((t, dt) => {
       if (!m || !G.pf || !visible || !(dt = beat(dt))) return;
       if (G.dead) { a.classList.remove("goo"); cv.remove(); m = null; return; }
-      const s = Math.min(50, dt) / 1000, ease = 1 - Math.exp(-s * 9), side = small.matches ? 1 : -1;
+      const s = Math.min(50, dt) / 1000, ease = 1 - Math.exp(-s * 9), side = small.matches && !still ? 1 : -1; // la linguetta della foto sta sempre sopra: sotto c'è l'adesivo
       near += ((over ? 1 : 0) - near) * ease; poke.x += (poke.gx - poke.x) * ease * 1.4; poke.y += (poke.gy - poke.y) * ease * 1.4;
       if (wave.s >= 0) { wave.s += s; if (wave.s > 1.8) wave.s = -1; }
       tv += ((sizes[over ? 1 : 0] - tw) * 190 - tv * 24) * s; tw += tv * s;

@@ -125,7 +125,7 @@ window.CrickFx = (() => {
      si accende e si spegne come un nastro (parte lenta e grave, prende velocita'; spegnendo rallenta fino a fermarsi) e si ferma quando la scheda del browser non è davanti.
      Il cursore (.vol) appare solo passando col mouse sul tasto, a musica accesa.
      level = quanto batte adesso la cassa (0-1): le gocce dello sfondo respirano a tempo. */
-  const music = { on: false, level: 0 };
+  const music = { on: false, level: 0, bars: [0, 0, 0, 0] }; // bars = altezza delle onde (0-1), per la medaglia (placche.js)
   function musicButton(btn) {
     const LOOP = 24 * 4 * 60 / 84, bars = [...btn.querySelectorAll("i")], calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const box = btn.closest(".sound"), slider = box && box.querySelector("input");
@@ -152,6 +152,7 @@ window.CrickFx = (() => {
       // il basso suona quasi sempre: conta solo quando sale di colpo, cioe' la cassa
       const now = data[1] / 255, beat = !music.on ? 0 : hit > 0 ? 1 : clamp(0, 1, (now - low - 0.015) / 0.055); low += (now - low) * 0.12; hit--;
       music.level += (beat - music.level) * (beat > music.level ? 0.5 : 0.08);
+      music.bars = [2, 5, 10, 18].map((k, i) => Math.min(1, data[k] / 255 * [0.95, 1.1, 1.3, 1.6][i]));
       if (!calm) bars.forEach((b, i) => { b.style.transform = `scaleY(${(0.18 + 0.82 * (btn.classList.contains("on") ? Math.min(1, data[[2, 5, 10, 18][i]] / 255 * [0.95, 1.1, 1.3, 1.6][i]) : 0)).toFixed(3)})`; });
     };
     const fade = (v, time) => { const n = ctx.currentTime; gain.gain.cancelScheduledValues(n); gain.gain.setValueAtTime(gain.gain.value, n); gain.gain.linearRampToValueAtTime(v, n + time); };

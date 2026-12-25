@@ -178,7 +178,7 @@ if (waBtn) {
   const waWeb = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(waText)}`;
   appLink(waBtn, waWeb, `send?phone=${CONFIG.whatsapp}&text=${encodeURIComponent(waText)}`, "whatsapp", "com.whatsapp");
   const hint = waBtn.querySelector(".c-hint");
-  if (hint) hint.textContent = isTouch ? "Apri la chat" : "Apri WhatsApp";
+  if (hint) hint.textContent = "Scrivimi su WhatsApp";
   waBtn.setAttribute("aria-label", "Scrivimi su WhatsApp");
   waBtn.addEventListener("click", () => { playIcon(waBtn); confetti(waBtn); });
 }
@@ -193,7 +193,7 @@ if (igBtn) {
 if (callBtn) {
   callBtn.href = telHref;
   const hint = callBtn.querySelector(".c-hint");
-  if (hint) hint.textContent = isTouch ? "Squilla!" : "Clic per copiare il numero";
+  if (hint) hint.textContent = isTouch ? "Chiamami" : "Chiamami: copia il numero";
   callBtn.setAttribute("aria-label", "Chiamami al " + CONFIG.phone);
   callBtn.title = CONFIG.phone;
   callBtn.addEventListener("click", async (e) => {
@@ -203,13 +203,13 @@ if (callBtn) {
     try { await navigator.clipboard.writeText(CONFIG.phone); } catch (_) { /* nessun problema: il numero è comunque scritto */ }
     confetti(callBtn);
     if (hint) hint.textContent = "Numero copiato!";
-    setTimeout(() => { if (hint) hint.textContent = "Clic per copiare il numero"; }, 2000);
+    setTimeout(() => { if (hint) hint.textContent = "Chiamami: copia il numero"; }, 2000);
   });
 }
 if (mailBtn) {
   mailBtn.href = mailLink("Richiesta sito web", BASE_BODY);
   const hint = mailBtn.querySelector(".c-hint");
-  if (hint) hint.textContent = isTouch ? "Apri l'email" : "Apri Gmail";
+  if (hint) hint.textContent = "Scrivimi un'email";
   mailBtn.setAttribute("aria-label", "Scrivimi a " + CONFIG.email);
   mailBtn.title = CONFIG.email;
   if (!isTouch) { mailBtn.target = "_blank"; mailBtn.rel = "noopener"; }
@@ -290,6 +290,7 @@ if (mailBtn) {
     };
     enter.addEventListener("click", () => goIn(true));
     $("#ld-quiet").addEventListener("click", () => goIn(false));
+    addEventListener("keydown", (e) => { if (e.key === "Tab" || e.key.startsWith("Arrow")) gate.classList.add("keys"); }); // contorno del tasto: solo per chi si muove con la tastiera
     if (lenis) lenis.stop();
     lava = {
       text: "Crick", font: "italic 400 $ 'Instrument Serif'", size: (w, h) => Math.min(w * 0.42, h * 0.46),
@@ -697,14 +698,16 @@ if (mailBtn) {
        Ogni tanto però due restano attaccati: serve un clic (o un tocco) per dividerli; se nessuno li tocca si staccano da soli dopo FREE secondi,
        così nessun contatto resta bloccato. Sotto alla freccia, o scelti con la tastiera, si fermano: sono facili da premere */
     const arena = $("#contatti"), palTip = document.createElement("span"), FREE = 9;
-    const PAL = { "c-wa": [[62, 200, 122], [14, 78, 62]], "c-ig": [[238, 142, 84], [138, 44, 120]], "c-call": [[226, 112, 62], [108, 34, 48]], "c-mail": [[128, 144, 236], [40, 54, 128]] };
+    // colori dei marchi: verde WhatsApp, rosa Instagram (la sua sfumatura vera la disegna slime.js), blu per il telefono (l'arancio è già dei loghi piccoli), bianco Gmail
+    const PAL = { "c-wa": [[40, 218, 106], [16, 142, 74]], "c-ig": [[232, 50, 140], [150, 40, 170]], "c-call": [[72, 146, 255], [22, 62, 190]], "c-mail": [[255, 255, 255], [204, 210, 232]] };
     const pals = { live: false, on: 0, show: 0, glue: 0, pair: null, wait: 6, mute: 0, W: 0, H: 0, R: 0, top: 0, box: null, list: [], at: new Float32Array(16), ax: new Float32Array(16), ca: new Float32Array(12), cb: new Float32Array(12) };
     const measurePals = () => {
       if (!pals.live) return;
       const line = $("#finale-line"), sub = $(".finale-sub"), a = arena.getBoundingClientRect(), l = line.getBoundingClientRect(), u = sub.getBoundingClientRect(), wide = Math.sqrt(view.clientWidth * innerHeight);
       pals.W = arena.clientWidth; pals.H = arena.clientHeight; pals.R = small ? clamp(54, 74, wide * 0.125) : clamp(84, 136, wide * 0.1);
       pals.top = small ? u.bottom - a.top + 12 : 14; // telefono: girano sotto al titolo. PC: attorno
-      const half = Math.min(l.width / 2, l.height * 3.1), mid = l.left + l.width / 2 - a.left;
+      const text = document.createRange(); text.selectNodeContents(line); // larghezza vera della scritta: si rimisura in movePals, quando le lettere si sono ingrassate
+      const half = text.getBoundingClientRect().width / 2, mid = l.left + l.width / 2 - a.left;
       pals.box = small ? null : { l: mid - half - 14, r: mid + half + 14, t: l.top - a.top - 6, b: u.bottom - a.top + 10 };
       arena.style.setProperty("--d", pals.R * 2 + "px");
       pals.list.forEach((o, i) => {
@@ -753,6 +756,7 @@ if (mailBtn) {
       if (!pals.live) return;
       pals.show += clamp(-s * rush.mix(1.8, 5), s * rush.mix(0.95, 3.5), 2 * arrive() - pals.show); pals.on = pals.show > 0 ? 1 : 0;
       pals.mute = Math.max(0, pals.mute - s);
+      if (!small && pals.on && t > (pals.again || 0)) { pals.again = t + 1; measurePals(); } // il titolo cambia larghezza mentre arriva: una misura al secondo
       const { W, H, R, top, box, list, pair } = pals, base = small ? 34 : 62, ready = pals.show >= 2;
       if (!pals.on) { if (pair) { if (!pair.gone) parting(false); pals.pair = null; pals.glue = 0; } list.forEach((o) => { if (o.size) { o.size = 0; o.box.style.opacity = 0; o.el.classList.remove("live"); } }); return; }
       list.forEach((o, i) => {
@@ -1611,12 +1615,12 @@ void main() {
   /* ---------- 8. Titoli: arrivano magri e un'onda li ingrassa, una volta sola.
      Poi si ingrassano le lettere vicine al cursore, o al dito sul telefono ---------- */
   if (fx) (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
-    document.querySelectorAll("#lavori h2, #per-chi h2, #metodo h2, #chi-sono h2, #domande h2, #finale-line").forEach((h) => {
+    document.querySelectorAll("#lavori h2, #per-chi h2, #metodo h2, #chi-sono .ciao, #domande h2, #finale-line").forEach((h) => {
       h.classList.add("play-title");
       const sp = SplitText.create(h, { type: "lines,words,chars", wordsClass: "word", charsClass: "char" });
       sp.lines.forEach((l) => { l.style.whiteSpace = "nowrap"; }); // le righe restano quelle di partenza: allargandosi non va a capo niente
       lockLines(sp.lines);
-      const play = fx.fat(h, sp.chars, gsap.ticker, { rest: 620 });
+      const play = fx.fat(h, sp.chars, gsap.ticker, { rest: 620, pointer: !h.matches(".ciao") }); // "Ciao, sono" non si ingrassa col cursore: spingerebbe di lato l'adesivo che gira
       ScrollTrigger.create({ trigger: h, start: "top 82%", once: true, onEnter: play });
     });
   });
@@ -1855,7 +1859,7 @@ void main() {
       if (!mouse.on && show < 0.02) { head.x = tail.x = e.clientX; head.y = tail.y = e.clientY; }
       mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true;
       const over = e.target.closest ? e.target.closest("a, button, summary, label") : null;
-      pickLink(over && over.classList.contains("goo-btn") ? null : over); // i "Contattami" sono già di slime
+      pickLink(over && over.matches(".goo-btn, .brand, .tondo") ? null : over); // i "Contattami" sono già di slime, le medaglie girano e basta
       root.classList.add("slime");
     }, { passive: true });
     addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { squash = 1; if (link > 0.5) linkV -= 7; } }, { passive: true }); // al clic la gelatina si stringe e torna

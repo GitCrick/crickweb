@@ -20,12 +20,12 @@
   <meta property="og:image:type" content="image/jpeg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://crickweb.it/og-crick.jpg">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2">
   <meta name="theme-color" content="#121318">
-  <link rel="icon" href="/favicon.ico" sizes="48x48">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+  <link rel="icon" href="/favicon-96.png?v=2" type="image/png" sizes="96x96">
   <!-- nome del sito per Google -->
   <script type="application/ld+json">
   {"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://crickweb.it/#sito","name":"Crick","alternateName":["Crick Web","crickweb.it","Crick siti web"],"url":"https://crickweb.it/","publisher":{"@id":"https://crickweb.it/#crick"}},{"@type":"Organization","@id":"https://crickweb.it/#crick","name":"Crick","description":"Siti web su misura per piccole attività","url":"https://crickweb.it/","logo":"https://crickweb.it/icon-192.png","areaServed":[{"@type":"City","name":"Benevento"},{"@type":"Country","name":"Italia"}],"founder":{"@type":"Person","name":"Cristian Casaretti"},"sameAs":["https://www.instagram.com/cristian_casaretti"]}]}
@@ -43,7 +43,7 @@
   <link rel="preload" href="fonts/InstrumentSerif-italic-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts.css?v=49">
   <link rel="stylesheet" href="vendor/lenis.css">
-  <link rel="stylesheet" href="style.css?v=112">
+  <link rel="stylesheet" href="style.css?v=129">
 </head>
 <body>
 
@@ -60,7 +60,7 @@
 </div>
 
 <header class="nav">
-  <a class="brand" href="#top" aria-label="Torna all'inizio"><svg class="brand-ico" viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="crick-g" cx="30%" cy="24%" r="85%"><stop offset="0" stop-color="#F6C29E"/><stop offset=".42" stop-color="#D9653B"/><stop offset="1" stop-color="#5B68C9"/></radialGradient></defs><circle cx="16" cy="16" r="16" fill="url(#crick-g)"/><path d="M21.35 11.18A7.2 7.2 0 1 0 21.35 20.82" fill="none" stroke="#F4EEE2" stroke-width="3.1" stroke-linecap="round"/><circle cx="22.9" cy="16" r="1.9" fill="#F4EEE2"/></svg><span class="brand-name">Crick</span></a>
+  <a class="brand" href="#top" aria-label="Torna all'inizio"><span class="placca placca-menu" data-placca="medaglia"><svg class="brand-ico" aria-hidden="true" viewBox="0 0 1024 1024"><defs><radialGradient id="crick-g" gradientUnits="userSpaceOnUse" cx="317" cy="256" r="799"><stop offset="0" stop-color="#F6C29E"/><stop offset=".42" stop-color="#D9653B"/><stop offset="1" stop-color="#5B68C9"/></radialGradient></defs><circle cx="512" cy="512" r="430" fill="url(#crick-g)"/><g transform="translate(159.6 153.6) scale(.7)" fill="currentColor" stroke="currentColor"><path d="M699 297A300 300 0 1 0 686 739" fill="none" stroke-width="194" stroke-linecap="round"/><circle cx="828" cy="542" r="90" stroke="none"/></g></svg></span></a>
   <nav aria-label="Sezioni">
     <a href="#esempi">Esempi</a>
     <a href="#lavori">Lavori</a>
@@ -69,14 +69,14 @@
     <a class="nav-cta" href="#contatti">Contattami</a>
   </nav>
 </header>
-<!-- musica: brano originale, parte solo se lo chiede chi visita (dall'ingresso o da qui) -->
+<!-- musica: parte solo se lo chiede chi visita (dall'ingresso o da qui) -->
 <div class="sound">
-  <button class="music" id="music" type="button" data-src="audio/crick.mp3?v=1" aria-label="Accendi la musica" aria-pressed="false" hidden><svg viewBox="0 0 28 28" aria-hidden="true"><defs><linearGradient id="note-g" x1="5" y1="5" x2="23" y2="23" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC9A3"/><stop offset=".38" stop-color="#F08A5D"/><stop offset=".68" stop-color="#DDA2CB"/><stop offset="1" stop-color="#93A0F5"/></linearGradient></defs><path d="M10.6 19.6V8.6c0-.8.5-1.4 1.300-1.600l8.200-1.900c1-.2 1.900.5 1.900 1.500v10.600" fill="none" stroke="url(#note-g)" stroke-width="2.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 10.200l10.600-2.500" stroke="url(#note-g)" stroke-width="3.200" stroke-linecap="round"/><ellipse cx="8.300" cy="20" rx="3.900" ry="3.200" transform="rotate(-18 8.300 20)" fill="url(#note-g)"/><ellipse cx="19.700" cy="17.700" rx="3.900" ry="3.200" transform="rotate(-18 19.700 17.700)" fill="url(#note-g)"/><path d="M6.300 18.900c.4-.7 1-1.100 1.800-1.300M17.700 16.600c.4-.7 1-1.100 1.800-1.300" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.100" stroke-linecap="round"/></svg><i></i><i></i><i></i><i></i></button>
+  <button class="music" id="music" type="button" data-src="audio/crick.mp3" aria-label="Accendi la musica" aria-pressed="false" hidden><svg viewBox="0 0 28 28" aria-hidden="true"><defs><linearGradient id="note-g" x1="5" y1="5" x2="23" y2="23" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC9A3"/><stop offset=".38" stop-color="#F08A5D"/><stop offset=".68" stop-color="#DDA2CB"/><stop offset="1" stop-color="#93A0F5"/></linearGradient></defs><path d="M10.6 19.6V8.6c0-.8.5-1.4 1.300-1.600l8.200-1.900c1-.2 1.900.5 1.900 1.500v10.600" fill="none" stroke="url(#note-g)" stroke-width="2.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 10.200l10.600-2.500" stroke="url(#note-g)" stroke-width="3.200" stroke-linecap="round"/><ellipse cx="8.300" cy="20" rx="3.900" ry="3.200" transform="rotate(-18 8.300 20)" fill="url(#note-g)"/><ellipse cx="19.700" cy="17.700" rx="3.900" ry="3.200" transform="rotate(-18 19.700 17.700)" fill="url(#note-g)"/><path d="M6.300 18.900c.4-.7 1-1.100 1.800-1.300M17.700 16.600c.4-.7 1-1.100 1.800-1.300" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.100" stroke-linecap="round"/></svg><i></i><i></i><i></i><i></i><span class="placca placca-tasto" data-placca="musica"></span></button>
   <div class="vol"><input type="range" min="0" max="100" value="50" aria-label="Volume della musica"></div>
 </div>
 
 <!-- giorno o notte: si parte sempre di notte -->
-<button class="tema" id="tema" type="button" aria-label="Passa alla modalità giorno"><svg viewBox="0 0 28 28" aria-hidden="true"><defs><radialGradient id="sole-g" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#FFE3B8"/><stop offset=".5" stop-color="#F6B35E"/><stop offset="1" stop-color="#E8774A"/></radialGradient><radialGradient id="luna-g" cx="30%" cy="26%" r="95%"><stop offset="0" stop-color="#B9C2FF"/><stop offset=".55" stop-color="#6C7BD9"/><stop offset="1" stop-color="#4A56B4"/></radialGradient></defs><g class="sole"><circle cx="14" cy="14" r="5.4" fill="url(#sole-g)"/><path d="M14 3.600v2.300M14 22.100v2.300M3.600 14h2.300M22.100 14h2.300M6.650 6.650l1.600 1.600M19.750 19.750l1.600 1.600M6.650 21.350l1.600-1.600M19.750 8.250l1.600-1.600" fill="none" stroke="#F3A257" stroke-width="2.500" stroke-linecap="round"/><circle cx="12" cy="11.900" r="1.100" fill="#fff" fill-opacity=".85"/></g><g class="luna"><path d="M22.600 16.700A9.200 9.200 0 1 1 12 5.200a7.300 7.300 0 0 0 10.600 11.500z" fill="url(#luna-g)" stroke="url(#luna-g)" stroke-width="1.400" stroke-linejoin="round"/><path d="M7.200 12.300c.3-1.300 1-2.500 2-3.400" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.300" stroke-linecap="round"/></g></svg></button>
+<button class="tema" id="tema" type="button" aria-label="Passa alla modalità giorno"><svg viewBox="0 0 28 28" aria-hidden="true"><defs><radialGradient id="sole-g" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#FFE3B8"/><stop offset=".5" stop-color="#F6B35E"/><stop offset="1" stop-color="#E8774A"/></radialGradient><radialGradient id="luna-g" cx="30%" cy="26%" r="95%"><stop offset="0" stop-color="#B9C2FF"/><stop offset=".55" stop-color="#6C7BD9"/><stop offset="1" stop-color="#4A56B4"/></radialGradient></defs><g class="sole"><circle cx="14" cy="14" r="5.4" fill="url(#sole-g)"/><path d="M14 3.600v2.300M14 22.100v2.300M3.600 14h2.300M22.100 14h2.300M6.650 6.650l1.600 1.600M19.750 19.750l1.600 1.600M6.650 21.350l1.600-1.600M19.750 8.250l1.600-1.600" fill="none" stroke="#F3A257" stroke-width="2.500" stroke-linecap="round"/><circle cx="12" cy="11.900" r="1.100" fill="#fff" fill-opacity=".85"/></g><g class="luna"><path d="M22.600 16.700A9.200 9.200 0 1 1 12 5.200a7.300 7.300 0 0 0 10.600 11.500z" fill="url(#luna-g)" stroke="url(#luna-g)" stroke-width="1.400" stroke-linejoin="round"/><path d="M7.200 12.300c.3-1.300 1-2.500 2-3.400" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.300" stroke-linecap="round"/></g></svg><span class="placca placca-tasto" data-placca="tema"></span></button>
 
 <!-- tutta la pagina ha lo stesso fondo di gocce -->
 <div class="flow">
@@ -186,10 +186,10 @@
 
   <!-- CHI SONO: la foto sta nella cornice di slime, come i lavori -->
   <section class="about" id="chi-sono">
-    <div class="shot about-photo" id="mia-foto"><img src="img/cristian.webp" width="800" height="1000" loading="lazy" decoding="async" alt="Cristian Casaretti, il web designer di Crick, sorride in giacca e cravatta"><span class="shot-tag" aria-hidden="true"><span>Crick</span><span>Cristian</span></span></div>
+    <div class="shot about-photo" id="mia-foto"><img src="img/cristian.webp" width="800" height="1000" loading="lazy" decoding="async" alt="Cristian Casaretti, il web designer di Crick, sorride in giacca e cravatta"><span class="shot-tag" aria-hidden="true"><span>Cristian</span><span>Cristian</span></span></div>
     <div class="about-text">
-      <h2>Ciao, sono Cristian.</h2>
-      <p>Dietro Crick ci sono io, Cristian Casaretti. In chiamata parli direttamente con me, il sito lo disegno io e ai messaggi rispondo io.</p>
+      <h2 aria-label="Ciao, sono Crick."><span class="ciao">Ciao, sono</span><span class="placca placca-titolo" data-placca="adesivo" data-giro="titolo"><em>Crick</em></span></h2>
+      <p>Mi chiamo Cristian Casaretti. In chiamata parli direttamente con me, il sito lo disegno io e ai messaggi rispondo io.</p>
       <p>Non riempio un modello già pronto: parto dalla tua attività e ci costruisco il sito attorno. Quando è finito lo guardi, mi dici cosa sistemare e solo dopo va online.</p>
     </div>
   </section>
@@ -208,6 +208,7 @@
         <details><summary>Potrò modificare il sito da solo?</summary><p>Sì, se ti serve. Ti preparo un pannello semplice per cambiare testi, orari e foto, e ti mostro come usarlo.</p></details>
         <details><summary>Lavori solo a Benevento?</summary><p>No, lavoro in tutta Italia. Sono di Benevento, ma per fare il sito basta una chiamata o una videochiamata: ovunque sia la tua attività, il metodo è lo stesso.</p></details>
       </div>
+      <span class="placca placca-domande" data-placca="goccia"></span>
     </div>
   </section>
 
@@ -219,24 +220,15 @@
       <a class="contact-btn c-wa" id="c-wa" href="https://wa.me/393383547763" target="_blank" rel="noopener">
         <span class="c-bg" aria-hidden="true"><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="grain"></i></span>
         <span class="c-ico" aria-hidden="true">
-          <svg class="ico ico-chat" viewBox="0 0 64 64">
-            <path class="shade" transform="translate(3.5 3.5)" d="M20 9h24a14 14 0 0 1 14 14v7a14 14 0 0 1-14 14H28l-11 9.5V43.4A14 14 0 0 1 6 30v-7A14 14 0 0 1 20 9z"/>
-            <path class="body" d="M20 9h24a14 14 0 0 1 14 14v7a14 14 0 0 1-14 14H28l-11 9.5V43.4A14 14 0 0 1 6 30v-7A14 14 0 0 1 20 9z"/>
-            <g class="dots"><circle cx="21" cy="26.5" r="3.6"/><circle cx="32" cy="26.5" r="3.6"/><circle cx="43" cy="26.5" r="3.6"/></g>
-          </svg>
+          <svg class="ico marca" viewBox="0 0 24 24"><path fill="#fff" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
         </span>
         <span class="c-txt"><b>WhatsApp</b></span>
-        <span class="c-hint" aria-hidden="true">Apri la chat</span>
+        <span class="c-hint" aria-hidden="true">Scrivimi su WhatsApp</span>
       </a>
       <a class="contact-btn c-ig" id="c-ig" href="https://www.instagram.com/cristian_casaretti/" target="_blank" rel="noopener">
         <span class="c-bg" aria-hidden="true"><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="grain"></i></span>
         <span class="c-ico" aria-hidden="true">
-          <svg class="ico ico-cam" viewBox="0 0 64 64">
-            <rect class="shade" x="10.5" y="10.5" width="46" height="46" rx="14"/>
-            <rect class="body" x="7" y="7" width="46" height="46" rx="14"/>
-            <circle class="lens" cx="30" cy="30" r="10.5"/>
-            <circle class="flash" cx="43" cy="17.5" r="3"/>
-          </svg>
+          <svg class="ico marca" viewBox="0 0 24 24"><path fill="#fff" d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
         </span>
         <span class="c-txt"><b>Instagram</b></span>
         <span class="c-hint" aria-hidden="true">Scrivimi in DM</span>
@@ -244,38 +236,25 @@
       <a class="contact-btn c-call" id="c-call" href="tel:+393383547763">
         <span class="c-bg" aria-hidden="true"><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="grain"></i></span>
         <span class="c-ico" aria-hidden="true">
-          <svg class="ico ico-phone" viewBox="11 2 53 53">
-            <g class="waves"><path class="w1" d="M40 15a12 12 0 0 1 10 10"/><path class="w2" d="M41 5a21 21 0 0 1 18 18"/></g>
-            <g class="handset">
-              <path class="shade" transform="translate(9.5 13) scale(1.9)" d="M6.6 3.5h2.6l1.4 4-2 1.4a12 12 0 006.5 6.5l1.4-2 4 1.4v2.6a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"/>
-              <path class="body" transform="translate(6 9.5) scale(1.9)" d="M6.6 3.5h2.6l1.4 4-2 1.4a12 12 0 006.5 6.5l1.4-2 4 1.4v2.6a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"/>
-              <path class="gloss" d="M14 20c1-3 2.5-5 5-5.5"/>
-            </g>
-          </svg>
+          <svg class="ico marca" viewBox="3 3 18 18"><path class="handset" fill="#fff" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
         </span>
         <span class="c-txt"><b>Chiamami</b></span>
-        <span class="c-hint" aria-hidden="true">Squilla!</span>
+        <span class="c-hint" aria-hidden="true">Chiamami</span>
       </a>
       <a class="contact-btn c-mail" id="c-mail" href="mailto:casaretticristian@gmail.com">
         <span class="c-bg" aria-hidden="true"><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="grain"></i></span>
         <span class="c-ico" aria-hidden="true">
-          <svg class="ico ico-mail" viewBox="0 0 64 64">
-            <rect class="shade" x="9" y="24" width="50" height="34" rx="6"/>
-            <rect class="back" x="6" y="21" width="50" height="34" rx="6"/>
-            <g class="letter"><rect x="13" y="9" width="36" height="32" rx="3"/><path d="M19 17h24M19 23h24M19 29h15"/></g>
-            <path class="pocket" d="M6 29l25 15 25-15v20a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z"/>
-            <g class="seal"><circle cx="31" cy="44" r="7.5"/><path d="M31 47.6l-3.4-3.3a2.1 2.1 0 0 1 3.4-2.6 2.1 2.1 0 0 1 3.4 2.6z"/></g>
-          </svg>
+          <svg class="ico marca" viewBox="52 42 88 66"><path fill="#4285f4" d="M58 108h14V74L52 59v43c0 3.32 2.69 6 6 6"/><path fill="#34a853" d="M120 108h14c3.32 0 6-2.69 6-6V59l-20 15"/><path fill="#fbbc04" d="M120 48v26l20-15v-8c0-7.42-8.47-11.65-14.4-7.2"/><path fill="#ea4335" d="M72 74V48l24 18 24-18v26L96 92"/><path fill="#c5221f" d="M52 51v8l20 15V48l-5.6-4.2c-5.94-4.45-14.4-.22-14.4 7.2"/></svg>
         </span>
         <span class="c-txt"><b>Scrivimi</b></span>
-        <span class="c-hint" aria-hidden="true">Apri Gmail</span>
+        <span class="c-hint" aria-hidden="true">Scrivimi un'email</span>
       </a>
     </div>
   </section>
 </main>
 
 <footer class="foot">
-  <p><svg class="brand-ico" viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="crick-g2" cx="30%" cy="24%" r="85%"><stop offset="0" stop-color="#F6C29E"/><stop offset=".42" stop-color="#D9653B"/><stop offset="1" stop-color="#5B68C9"/></radialGradient></defs><circle cx="16" cy="16" r="16" fill="url(#crick-g2)"/><path d="M21.35 11.18A7.2 7.2 0 1 0 21.35 20.82" fill="none" stroke="#F4EEE2" stroke-width="3.1" stroke-linecap="round"/><circle cx="22.9" cy="16" r="1.9" fill="#F4EEE2"/></svg>Crick, siti web su misura</p>
+  <p><svg class="brand-ico" aria-hidden="true" viewBox="78 97 830 830"><defs><radialGradient id="crick-g2" gradientUnits="userSpaceOnUse" cx="317" cy="256" r="799"><stop offset="0" stop-color="#F6C29E"/><stop offset=".42" stop-color="#D9653B"/><stop offset="1" stop-color="#5B68C9"/></radialGradient></defs><path d="M699 297A300 300 0 1 0 686 739" fill="none" stroke="url(#crick-g2)" stroke-width="205" stroke-linecap="round"/><circle cx="806" cy="540" r="92" fill="url(#crick-g2)"/></svg>Crick, siti web su misura</p>
   <span class="foot-links"><a href="privacy.html">Privacy</a><a href="#top">Torna su</a></span>
 </footer>
 </div>
@@ -284,8 +263,9 @@
 <script src="vendor/gsap.min.js"></script>
 <script src="vendor/ScrollTrigger.min.js"></script>
 <script src="vendor/SplitText.min.js"></script>
-<script src="slime.js?v=59"></script>
-<script src="effetti.js?v=17"></script>
-<script src="script.js?v=154"></script>
+<script src="slime.js?v=62"></script>
+<script src="effetti.js?v=20"></script>
+<script src="script.js?v=164"></script>
+<script src="placche.js?v=14"></script>
 </body>
 </html>
