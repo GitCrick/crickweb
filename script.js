@@ -499,7 +499,9 @@ if (mailBtn) {
       const on = onHero && mood !== "broken" && b.x !== FAR && Math.hypot((mouse.x - b.x) * kx, (mouse.y - b.y) / kx) < b.r * 1.05;
       if (on !== hand) { hand = on; root.classList.toggle("on-ball", on); }
     };
-    /* INVITO (solo col mouse: sul telefono coprirebbe il titolo): la prima volta che si entra, dallo slime spunta "Clicca!" e lo segue. Al primo clic sparisce per tutta la visita */
+    /* INVITO (solo col mouse: sul telefono coprirebbe il titolo): la prima volta che si entra, dallo slime spunta "Clicca!" e lo segue.
+       A ogni clic la scritta cambia e guida fino allo scoppio; dopo non torna più per tutta la visita */
+    const SAY = { round: "Clicca!", heart: "Di nuovo?", big: "Ancora?", huge: "L'ultima?" };
     const call = { el: null, wait: 0, on: false, done: !firstVisit || !finePointer, key: false, w: 0, h: 0 };
     if (!call.done) {
       call.el = document.createElement("span"); call.el.className = "ball-tip"; call.el.setAttribute("aria-hidden", "true");
@@ -512,17 +514,17 @@ if (mailBtn) {
       const free = !(lava && lava.live !== false) && place < 0.12 && b.x !== FAR && onHero;
       call.wait = free ? call.wait + dt : 0;
       const on = call.wait > 700 &&!call.key;
-      if (on !== call.on) { call.on = on; call.w = call.el.offsetWidth; call.h = call.el.offsetHeight; call.el.classList.toggle("on", on); }
+      if (on !== call.on) { call.on = on; if (on) call.el.firstChild.textContent = SAY[mood]; call.w = call.el.offsetWidth; call.h = call.el.offsetHeight; call.el.classList.toggle("on", on); }
       if (!free) return;
       // esce dal bordo in alto a destra della goccia; se lì finisce lo schermo, da quello a sinistra
-      const w = view.clientWidth, h = view.clientHeight, r = b.r * Math.sqrt(w * h), x = b.x * w, y = b.y * h, left = x + r * 0.6 + call.w > w - 12;
+      const w = view.clientWidth, h = view.clientHeight, r = b.r * Math.sqrt(w * h), x = b.x * w, y = b.y * h, left = x + r * 0.2 + call.w > w - 12; // finché può resta a destra, appoggiata al bordo dello schermo: a sinistra coprirebbe il titolo
       call.el.classList.toggle("left", left);
       call.el.style.translate = `${clamp(12, w - call.w - 12, left ? x - r * 0.5 - call.w : x + r * 0.5).toFixed(1)}px ${clamp(80, innerHeight - call.h - 12, y - r * 0.74 - call.h * 0.6).toFixed(1)}px`;
     };
     const nextMood = () => {
-      call.done = true;
       if (mood === "broken") return; // si sta ancora riformando
-      mood = NEXT[mood]; since = 0;
+      mood = NEXT[mood]; since = 0; call.wait = 0; // la scritta rientra e torna con le parole nuove
+      if (mood === "broken") call.done = true;
       if (mood !== "broken") sizeV = -1.1; // si stringe un attimo, poi prende la forma o cresce
     };
     let finger = false; // il dito è partito proprio da sopra la bolla
@@ -1615,6 +1617,46 @@ void main() {
       ScrollTrigger.create({ trigger: h, start: "top 82%", once: true, onEnter: play });
     });
   });
+
+  /* ---------- 8a. PROVA: cerchio dei colori (dal catalogo animazioni), solo PC col mouse ----------
+     Un cerchio liquido segue la freccia e dentro la pagina ha i colori scambiati: il fondo prende quello del cerchio, le scritte diventano scure.
+     Lo scambio lo fa il browser (mix-blend-mode: difference), quindi vale anche per slime e lettere in movimento.
+     Si ritira nella prima pagina (lì c'è già lo slime), sopra a foto, tasti e link. Per toglierlo: COLOR_RING = false */
+  const COLOR_RING = true, RING = 2; // RING = grandezza (nel catalogo è 3)
+  if (COLOR_RING && finePointer) {
+    const TINT = [["#esempi", "#F3B27A"], ["#lavori", "#A9B4FF"], ["#per-chi", "#F0A8CB"], ["#metodo", "#F2CF74"], ["#chi-sono", "#F3B27A"], ["#domande", "#A9B4FF"], ["#contatti", "#F0A8CB"]];
+    const AWAY = ".hero, .nav, .sound, .tema, a, button, input, img, video, canvas, .works-pin, .about-photo, .shot, #mia-foto";
+    const at = { x: 0, y: 0, on: false }, tone = { c: TINT[0][1] };
+    let ring = null, asked = false, shown = false, glow = 0, rest = 0, tick = 0, now = "";
+    const start = () => {
+      asked = true;
+      const s = document.createElement("script"); s.src = "vendor/fumo-cursore.js?v=1";
+      s.onload = () => {
+        ring = Fumo.avvia({ colore: tone.c, orlo: true, auto: false, z: 45 });
+        if (!ring) return;
+        ring.tela.style.mixBlendMode = "difference"; ring.tela.style.opacity = 0; ring.tela.style.visibility = "hidden";
+      };
+      document.body.append(s);
+    };
+    addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; at.x = e.clientX; at.y = e.clientY; at.on = true; }, { passive: true });
+    root.addEventListener("mouseleave", () => { at.on = false; });
+    gsap.ticker.add((t, dt) => { // ultimo del giro: dopo lo scroll e dopo le gocce
+      tick += dt;
+      if (tick > 100) { // cosa c'è sotto alla freccia: si guarda dieci volte al secondo, anche mentre si scorre da fermi
+        tick = 0;
+        const el = at.on ? document.elementFromPoint(at.x, at.y) : null, want = !!el && !!el.closest(".flow") && !el.closest(AWAY) && !root.classList.contains("on-logo");
+        if (want && !asked) start();
+        const zone = want && TINT.find(([id]) => el.closest(id));
+        if (zone && zone[1] !== now) { now = zone[1]; gsap.to(tone, { c: now, duration: 0.7, ease: "sine.inOut", overwrite: true, onUpdate: () => { if (ring) ring.colori({ colore: tone.c }); } }); }
+        if (ring && want !== shown) { shown = want; ring.cerchio(want ? RING : 0); if (want) ring.tela.style.visibility = "visible"; }
+      }
+      if (!ring) return;
+      const lit = gsap.utils.clamp(0, 1, glow + (shown ? dt : -dt) / 220); // compare e svanisce in due decimi di secondo
+      if (lit !== glow) { glow = lit; ring.tela.style.opacity = glow; }
+      rest = shown ? 0 : rest + dt;
+      if (rest < 400) ring.disegna(dt); else if (ring.tela.style.visibility !== "hidden") ring.tela.style.visibility = "hidden"; // nascosto: non costa niente
+    });
+  }
 
   /* ---------- 8b. Tasti avvolti dallo slime (solo PC col mouse): la freccia resta quella normale, ma sopra un
      tasto o un link nasce una goccia che lo ingloba. Con SLIME_CURSOR = true torna anche il cursore di slime
