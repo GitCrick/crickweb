@@ -354,7 +354,7 @@ if (mailBtn) {
   setTimeout(forceOpen, 6000);
 
   /* ---------- Titolo: "Basta siti" cade, "tutti" frena di lato e poi cambia font, "uguali." spunta.
-       Col mouse le lettere delle altre righe si ingrassano (vedi effetti.js) ---------- */
+       Col mouse le lettere delle altre righe si alzano un po' (vedi effetti.js) ---------- */
   // altezza delle righe bloccata: un font più alto non spinge giù il resto della pagina
   const lockLines = (lines) => {
     const fix = () => lines.forEach((l) => { l.style.height = ""; l.style.height = l.offsetHeight + "px"; });
@@ -402,7 +402,7 @@ if (mailBtn) {
     if (key) splash(e.clientX, e.clientY, 9, 8, 46, 4.5); else splash(e.clientX, e.clientY, 5, 4, 26, 3);
   }, { passive: true });
 
-  const titleFont = document.fonts ? document.fonts.load('800 64px "Bricolage Grotesque"') : Promise.resolve();
+  const titleFont = document.fonts ? document.fonts.load('400 64px "Anton"') : Promise.resolve();
   Promise.race([titleFont, new Promise((r) => setTimeout(r, 700))]).catch(() => {}).then(() => {
     const h1 = $("#hero-title");
     h1.setAttribute("aria-label", h1.textContent.replace(/\s+/g, " ").trim());
@@ -432,7 +432,7 @@ if (mailBtn) {
       ].map(([font, ink]) => ["tutti", font, ink]), gsap.ticker, { hold: 0.7, melt: 0.65 });
       if (!melts) fx.cycle(lines[1], [["'Fraunces', serif", 800], ["'T Pacifico'", 400], ["'T Courier Prime'", 700], ["'T UnifrakturCook'", 700], ["'Italiana', serif", 400], ["'T Pixelify Sans'", 700],
         ["'T Shrikhand'", 400], ["'T Monoton'", 400], ["'T Caveat Brush'", 400], ["'T Limelight'", 400], ["'Young Serif', serif", 400]], gsap.ticker);
-      if (fx) fx.fat(h1, [...splits[0].chars, ...splits[2].chars], gsap.ticker, { wave: false });
+      if (fx) fx.lift(h1, [...splits[0].chars, ...splits[2].chars], gsap.ticker, { wave: false });
     }, t0 + 1.5);
     intro.from(".hero-foot > *", { y: 30, opacity: 0, duration: 0.9, ease: "expo.out", stagger: 0.09 }, t0 + 0.45); // testo e tasti arrivano insieme al titolo, non dopo
     intro.from(".hero-scroll", { opacity: 0, duration: 0.6 }, t0 + 0.9);
@@ -647,9 +647,11 @@ if (mailBtn) {
         sign.w = r.width; sign.wait = 1000;
         const g = document.createRange(); g.selectNodeContents(hello); const lines = [...g.getClientRects()].filter((q) => q.width > 1);
         sign.len = Math.max(...lines.map((q) => q.right)) - r.left;
+        const ps = hello.querySelectorAll("p"); // PC: centrata sui due paragrafi, non su tutto il blocco: così non finisce sotto all'adesivo del titolo
+        sign.low = small ? 0 : (ps[0].getBoundingClientRect().top + ps[ps.length - 1].getBoundingClientRect().bottom - r.top - r.bottom) / 2;
       }
       const s = sign.sum, wide = (small ? Math.min(w * 0.94, h * 1.2) : sign.len * 0.96) / px, up = silk((s - 0.4) / 0.6), e = sign.boom;
-      const cx = small ? w / 2 : r.left + sign.len * 0.475, cy = at * h, kx = Math.sqrt(w / h);
+      const cx = small ? w / 2 : r.left + sign.len * 0.475, cy = at * h + sign.low, kx = Math.sqrt(w / h);
       plasma.cx = cx; plasma.cy = cy; plasma.zoom = wide / plasma.len; plasma.per = plasma.zoom / wide;
       // esplosione: prima le lettere si gonfiano e tremano, poi si ritirano in cinque punti da cui partono i pezzi
       const fat = silk(e / 0.2), gone = silk((e - 0.13) / 0.15);
@@ -1619,15 +1621,15 @@ void main() {
   const stack = $(".stack");
   if (stack && window.CrickSlime) CrickSlime.cards(stack, { ticker: gsap.ticker });
 
-  /* ---------- 8. Titoli: arrivano magri e un'onda li ingrassa, una volta sola.
-     Poi si ingrassano le lettere vicine al cursore, o al dito sul telefono ---------- */
+  /* ---------- 8. Titoli: le lettere salgono al loro posto una dopo l'altra, una volta sola.
+     Poi si alzano un po' quelle vicine al cursore, o al dito sul telefono ---------- */
   if (fx) (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
     document.querySelectorAll("#lavori h2, #per-chi h2, #metodo h2, #chi-sono .ciao, #domande h2, #finale-line").forEach((h) => {
       h.classList.add("play-title");
       const sp = SplitText.create(h, { type: "lines,words,chars", wordsClass: "word", charsClass: "char" });
       sp.lines.forEach((l) => { l.style.whiteSpace = "nowrap"; }); // le righe restano quelle di partenza: allargandosi non va a capo niente
       lockLines(sp.lines);
-      const play = fx.fat(h, sp.chars, gsap.ticker, { rest: 620, pointer: !h.matches(".ciao") }); // "Ciao, sono" non si ingrassa col cursore: spingerebbe di lato l'adesivo che gira
+      const play = fx.lift(h, sp.chars, gsap.ticker);
       ScrollTrigger.create({ trigger: h, start: "top 82%", once: true, onEnter: play });
     });
   });

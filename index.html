@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Crick | Siti web su misura a Benevento e in tutta Italia</title>
   <meta name="description" content="Siti web su misura, pronti in circa una settimana. Sono di Benevento e lavoro in tutta Italia: ci sentiamo in chiamata o videochiamata.">
+  <!-- permette a Google di mostrare un'immagine grande accanto al risultato -->
+  <meta name="robots" content="max-image-preview:large">
   <!-- anteprima del link (email, WhatsApp, social) -->
   <meta property="og:type" content="website">
   <meta property="og:locale" content="it_IT">
@@ -28,7 +30,7 @@
   <link rel="icon" href="/favicon-96.png?v=2" type="image/png" sizes="96x96">
   <!-- nome del sito per Google -->
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://crickweb.it/#sito","name":"Crick","alternateName":["Crick Web","crickweb.it","Crick siti web"],"url":"https://crickweb.it/","publisher":{"@id":"https://crickweb.it/#crick"}},{"@type":"Organization","@id":"https://crickweb.it/#crick","name":"Crick","description":"Siti web su misura per piccole attività","url":"https://crickweb.it/","logo":"https://crickweb.it/icon-192.png","areaServed":[{"@type":"City","name":"Benevento"},{"@type":"Country","name":"Italia"}],"founder":{"@type":"Person","name":"Cristian Casaretti"},"sameAs":["https://www.instagram.com/cristian_casaretti"]}]}
+  {"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://crickweb.it/#sito","name":"Crick","alternateName":["Crick Web","crickweb.it","Crick siti web"],"url":"https://crickweb.it/","publisher":{"@id":"https://crickweb.it/#crick"}},{"@type":"WebPage","@id":"https://crickweb.it/#pagina","url":"https://crickweb.it/","isPartOf":{"@id":"https://crickweb.it/#sito"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://crickweb.it/og-crick.jpg","width":1200,"height":630}},{"@type":"Organization","@id":"https://crickweb.it/#crick","name":"Crick","description":"Siti web su misura per piccole attività","url":"https://crickweb.it/","logo":"https://crickweb.it/icon-192.png","areaServed":[{"@type":"City","name":"Benevento"},{"@type":"Country","name":"Italia"}],"founder":{"@type":"Person","name":"Cristian Casaretti"},"sameAs":["https://www.instagram.com/cristian_casaretti"]}]}
   </script>
   <script>
     /* si parte di notte; di giorno solo se il visitatore l'ha già scelto col tasto */
@@ -39,11 +41,12 @@
       setTimeout(function () { document.documentElement.classList.add("motion-ready"); }, 4000);
     }
   </script>
+  <link rel="preload" href="fonts/Anton-normal-0.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/BricolageGrotesque-normal-1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/InstrumentSerif-italic-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts.css?v=49">
   <link rel="stylesheet" href="vendor/lenis.css">
-  <link rel="stylesheet" href="style.css?v=129">
+  <link rel="stylesheet" href="style.css?v=130">
 </head>
 <body>
 
@@ -255,6 +258,7 @@
 
 <footer class="foot">
   <p><svg class="brand-ico" aria-hidden="true" viewBox="78 97 830 830"><defs><radialGradient id="crick-g2" gradientUnits="userSpaceOnUse" cx="317" cy="256" r="799"><stop offset="0" stop-color="#F6C29E"/><stop offset=".42" stop-color="#D9653B"/><stop offset="1" stop-color="#5B68C9"/></radialGradient></defs><path d="M699 297A300 300 0 1 0 686 739" fill="none" stroke="url(#crick-g2)" stroke-width="205" stroke-linecap="round"/><circle cx="806" cy="540" r="92" fill="url(#crick-g2)"/></svg>Crick, siti web su misura</p>
+  <p>© 2026 Crick di Cristian Casaretti. Tutti i diritti riservati.</p>
   <span class="foot-links"><a href="privacy.html">Privacy</a><a href="#top">Torna su</a></span>
 </footer>
 </div>
@@ -264,8 +268,8 @@
 <script src="vendor/ScrollTrigger.min.js"></script>
 <script src="vendor/SplitText.min.js"></script>
 <script src="slime.js?v=63"></script>
-<script src="effetti.js?v=21"></script>
-<script src="script.js?v=166"></script>
+<script src="effetti.js?v=22"></script>
+<script src="script.js?v=168"></script>
 <script src="placche.js?v=14"></script>
 </body>
 </html>

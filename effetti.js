@@ -1,6 +1,6 @@
 /* ============================================================
    EFFETTI DI CRICK usati da script.js (va caricato prima).
-   - fat:    titoli con le lettere che si ingrassano (dalla libreria animazioni)
+   - lift:   titoli con le lettere che entrano dal basso e si alzano vicino al cursore
    - cycle:  una parola che cambia font, intera e sempre nello stesso ordine
    - melt:   come cycle, ma la parola si scioglie nella successiva e cambia anche colore (usa slime.js)
    - music:  il tasto in alto a destra che accende e spegne la musica
@@ -10,10 +10,10 @@ window.CrickFx = (() => {
   const clamp = (a, b, v) => Math.min(b, Math.max(a, v));
   const place = (e, top) => { let x = 0, y = 0; for (; e && e !== top; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; };
 
-  /* ---------- Lettere che si ingrassano ----------
-     Ogni lettera ha uno spessore da -1 (magra) a 0 (normale) a 1 (grassa e larga).
-     wave = quando il titolo arriva, un'onda lo attraversa e lo ingrassa. Col mouse si ingrassano le lettere vicine.
-     Sul telefono lo stesso col dito: finché tocca, e ancora un attimo dopo. rest = spessore da fermo. */
+  /* ---------- Lettere che si alzano ----------
+     Ogni lettera ha una posizione da -1 (sotto e invisibile) a 0 (al suo posto) a 1 (alzata).
+     wave = quando il titolo arriva, le lettere salgono una dopo l'altra. Col mouse si alzano un po' quelle vicine.
+     Sul telefono lo stesso col dito: finche' tocca, e ancora un attimo dopo. Si muovono solo translate e opacity: niente ricalcoli. */
   const mouse = { x: 0, y: 0, on: false }; let off = 0;
   const aim = (e) => { clearTimeout(off); mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; };
   addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || mouse.on) aim(e); }, { passive: true });
@@ -23,17 +23,14 @@ window.CrickFx = (() => {
   document.documentElement.addEventListener("mouseleave", () => { mouse.on = false; });
 
   const pace = { v: 1 }; // passo delle onde sui titoli: 1 con calma, di più se si scorre veloce (lo decide "rush" in script.js)
-  function fat(el, chars, ticker, { rest = 800, wave = true, pointer = true } = {}) {
-    chars = chars.filter((c) => c.textContent.trim());
-    const STEP = matchMedia("(pointer: fine)").matches ? 10 : 50; // sul telefono meno passaggi: ogni cambio di spessore costa
-    const THIN = 300, FAT = 800, NARROW = 75, WIDE = 100;
-    const list = chars.map((c) => ({ c, v: wave ? -1 : 0, x: 0, y: 0, key: "" }));
-    let fs = 1, width = 1, run = wave ? -1 : 2, visible = false, still = false, seen = ""; // run: -1 aspetta, 0-1 l'onda passa, 2 finita
+  function lift(el, chars, ticker, { wave = true } = {}) {
+    const LOW = 0.4, HIGH = 0.13; // quanto parte da sotto e quanto si alza, in altezze del carattere
+    const list = chars.filter((c) => c.textContent.trim()).map((c) => ({ c, v: wave ? -1 : 0, x: 0, y: 0, key: "" }));
+    let fs = 1, width = 1, run = wave ? -1 : 2, visible = false, still = false, seen = ""; // run: -1 aspetta, 0-1 le lettere entrano, 2 finito
     const paint = (o) => {
-      const w = Math.round((o.v < 0 ? rest + (THIN - rest) * -o.v : rest + (FAT - rest) * o.v) / STEP) * STEP;
-      const d = Math.round(NARROW + (WIDE - NARROW) * Math.max(0, o.v));
-      const key = `"opsz" 96, "wdth" ${d}, "wght" ${w}`;
-      if (key !== o.key) { o.key = key; o.c.style.fontVariationSettings = key; }
+      const key = o.v === 0 ? "" : `0 ${(-o.v * (o.v < 0 ? LOW : HIGH)).toFixed(3)}em`;
+      if (key === o.key) return;
+      o.key = key; o.c.style.translate = key; o.c.style.opacity = o.v < 0 ? (1 + o.v).toFixed(2) : "";
     };
     const measure = () => {
       fs = parseFloat(getComputedStyle(el).fontSize); width = el.offsetWidth;
@@ -49,14 +46,14 @@ window.CrickFx = (() => {
       const at = `${mouse.on}${mouse.x}/${mouse.y}/${scrollY}`;
       if (!waving && still && at === seen) return;
       seen = at;
-      let mx = -1e4, my = -1e4, front = 1e5;
-      if (waving) { run += s * pace.v / 1.25; front = -fs * 1.3 + (width + fs * 2.6) * run; if (run > 1) { run = 2; measure(); } }
-      else if (pointer && mouse.on) { const r = el.getBoundingClientRect(); mx = mouse.x - r.left; my = mouse.y - r.top; }
-      const ease = 1 - Math.exp(-s * (waving ? 8 * pace.v : 11)), R = fs * 1.35;
+      let mx = -1e4, my = -1e4, front = 0;
+      if (waving) { run += s * pace.v / 0.8; front = -fs + (width + fs * 2) * run; if (run > 1) { run = 2; front = 1e5; } }
+      else if (mouse.on) { const r = el.getBoundingClientRect(); mx = mouse.x - r.left; my = mouse.y - r.top; }
+      const ease = 1 - Math.exp(-s * (waving ? 9 * pace.v : 11)), R = fs * 1.35;
       still = true;
       list.forEach((o) => {
         let goal;
-        if (waving) goal = o.x > front ? -1 : pointer ? clamp(0, 1, 1 - (front - o.x) / (fs * 1.6)) : 0;
+        if (waving) goal = o.x > front ? -1 : 0;
         else { const k = clamp(0, 1, 1 - Math.hypot(o.x - mx, (o.y - my) * 1.1) / R); goal = k * k * (3 - 2 * k); }
         o.v += (goal - o.v) * ease;
         if (Math.abs(goal - o.v) > 0.004) still = false; else o.v = goal;
@@ -262,5 +259,5 @@ window.CrickFx = (() => {
     }, { passive: true });
   })();
 
-  return { fat, cycle, melt, music, pace };
+  return { lift, cycle, melt, music, pace };
 })();
