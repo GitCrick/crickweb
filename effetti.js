@@ -121,13 +121,13 @@ window.CrickFx = (() => {
   }
 
   /* ---------- Musica ----------
-     Brano originale (prove/musica-crick/componi.py), calmo, a 84 bpm. Parte solo se lo chiede chi visita: dal tasto d'ingresso (music.play) o da quello in alto,
+     "stickerbomb" di Heyson, da Epidemic Sound (abbonamento). Parte solo se lo chiede chi visita: dal tasto d'ingresso (music.play) o da quello in alto,
      si accende e si spegne come un nastro (parte lenta e grave, prende velocita'; spegnendo rallenta fino a fermarsi) e si ferma quando la scheda del browser non è davanti.
      Il cursore (.vol) appare solo passando col mouse sul tasto, a musica accesa.
      level = quanto batte adesso la cassa (0-1): le gocce dello sfondo respirano a tempo. */
   const music = { on: false, level: 0, bars: [0, 0, 0, 0] }; // bars = altezza delle onde (0-1), per la medaglia (placche.js)
   function musicButton(btn) {
-    const LOOP = 24 * 4 * 60 / 84, bars = [...btn.querySelectorAll("i")], calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const bars = [...btn.querySelectorAll("i")], calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const box = btn.closest(".sound"), slider = box && box.querySelector("input");
     let ctx = null, gain, loud, ear, data, loading = null, sleep = 0, raf = 0, src = null, low = 0, hit = 0;
     const FULL = 0.55, tape = { from: 0.12, to: 0.12, at: 0, d: 1 }; // tape = velocita' del nastro: 1 = normale
@@ -143,8 +143,8 @@ window.CrickFx = (() => {
       const bytes = await (early || grab()); early = null;
       const buf = await new Promise((ok, no) => ctx.decodeAudioData(bytes, ok, no));
       src = ctx.createBufferSource();
-      src.buffer = buf; src.loop = true; src.loopStart = 0.15; src.loopEnd = 0.15 + LOOP; // ai lati c'è un pezzetto in più: il giro non si sente
-      src.playbackRate.value = tape.to; src.connect(gain); src.start(0, 0.25);
+      src.buffer = buf; src.loop = true; // il brano gira intero
+      src.playbackRate.value = tape.to; src.connect(gain); src.start(0);
     };
     const look = () => {
       raf = music.on || music.level > 0.01 ? requestAnimationFrame(look) : 0;
