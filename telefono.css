@@ -16,7 +16,7 @@
 /* le notifiche sono disegnate nello schermo del telefono: qui c'è solo il testo per la lettura vocale */
 .nota { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* chiuso a chiave: la pagina finisce con la prima schermata (slimo.js) */
-html.a-chiave .flow { overflow: clip; }
+html.a-chiave .flow { overflow: hidden; overflow: clip; } /* hidden: per i telefoni vecchi */
 .hero.hero { min-height: 100svh; }
 .tel-piatto .tel { background: url(img/sito-pizzeria.webp) center/cover; }
 .tel-piatto :is(.tel-tela, .slimo, .nota) { display: none; }

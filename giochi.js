@@ -10,7 +10,7 @@ window.Giochi = (h) => {
     const X0 = 40, Y0 = 380, C = 440 / 3, LI = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]], INK = "#13236B";
     let c, quando, ora, attesa, tris3, io, perse = 0;
     const o = { finita: false, fondo: "#DDE2F7", ink: "#13236B" }, chi = () => LI.find((l) => c[l[0]] && c[l[0]] === c[l[1]] && c[l[0]] === c[l[2]]), liberi = () => c.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
-    const segna = (i, v) => { c[i] = v; quando[i] = ora; tris3 = chi(); if (tris3 || !liberi().length) { o.finita = true; o.vinto = !!tris3 && c[tris3[0]] === 1; perse = o.vinto ? 0 : perse + 1; return; } io = v !== 1; attesa = 0.75; };
+    const segna = (i, v) => { c[i] = v; quando[i] = ora; tris3 = chi(); if (window.Suoni) { Suoni.segno(v); if (tris3 && v === 1) Suoni.fila(); } if (tris3 || !liberi().length) { o.finita = true; o.vinto = !!tris3 && c[tris3[0]] === 1; perse = o.vinto ? 0 : perse + 1; return; } io = v !== 1; attesa = 0.75; };
     const chiude = (v) => { for (const i of liberi()) { c[i] = v; const k = chi(); c[i] = 0; if (k) return i; } return -1; };
     const caso = () => { const l = liberi(); return l[Math.floor(Math.random() * l.length)]; };
     // le prime due partite gioca perfetto (al massimo si pareggia), poi si distrae sempre di più. Dopo una vittoria torna serio
@@ -59,7 +59,7 @@ window.Giochi = (h) => {
     const pochi = (b) => { const l = b.filter((p) => p !== "." && p.toLowerCase() !== "k"); return !l.length || (l.length === 1 && "nb".includes(l[0].toLowerCase())); };
     const muovi = (m, saltata) => {
       const p = S.b[m[0]], preda = S.b[m[1]] !== "." ? S.b[m[1]] : p.toLowerCase() === "p" && m[1] === S.e ? (S.w ? "p" : "P") : "."; if (preda !== ".") prese.push(preda);
-      ultima = m; anim = saltata ? null : { m, p, preda: S.b[m[1]], t: 0 }; S = fai(S, m); sel = tra = null; leg = []; mosse = legali(S); scacco = sotto(S, S.w); const k = chiave(S); viste[k] = (viste[k] || 0) + 1;
+      ultima = m; anim = saltata ? null : { m, p, preda: S.b[m[1]], t: 0 }; S = fai(S, m); sel = tra = null; leg = []; mosse = legali(S); scacco = sotto(S, S.w); const k = chiave(S); viste[k] = (viste[k] || 0) + 1; if (window.Suoni) Suoni.pezzo({ bot: S.w, presa: preda !== ".", scacco, fra: saltata ? 0 : 0.2 }); // il colpo cade quando il pezzo tocca la casella
       if (!mosse.length) { o.finita = true; o.vinto = scacco && !S.w; if (o.vinto) o.aperto = true; fatto = scacco ? (o.vinto ? T("Scacco matto!", "Checkmate!") : T("Ha vinto il bot", "The bot wins")) : T("Patta", "Stalemate"); }
       else if (S.m >= 100 || viste[k] >= 3 || pochi(S.b)) { o.finita = true; o.vinto = false; fatto = T("Patta", "It’s a draw"); } else if (!S.w) attesa = 0.7 + Math.random() * 0.5;
     };
@@ -125,7 +125,7 @@ window.Giochi = (h) => {
     const o = { finita: false, fondo: "#FFD873", ink: INK, livelli: [T("Lento", "Slow"), T("Medio", "Medium"), T("Veloce", "Fast")], titolo: T("Velocità", "Speed"), liv: 0, aperto: false }; let n, ora, pros, zolle;
     o.nuovo = () => { n = 0; ora = 0; pros = 0.5; zolle = []; o.finita = false; o.vinto = true; o.fermo = () => o.finita || !n; BU.forEach((b) => { b.su = 0; b.st = 0; }); };
     const sbuca = () => { const l = BU.filter((b) => !b.st && b.su < 0.02); if (!l.length) return; const b = l[Math.floor(Math.random() * l.length)]; b.st = 1; b.t = Math.max(0.75, 1.5 - n * 0.07) / VEL[o.liv]; b.preso = false; b.c = Math.floor(Math.random() * 3); };
-    const colto = (b) => { b.preso = true; b.t = 0.26; n++; for (let i = 0; i < 10; i++) { const a = -Math.PI * Math.random(), v = 260 + Math.random() * 340; zolle.push({ x: b.x, y: b.y - 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 5 + Math.random() * 8, c: i % 3, t: 0 }); } if (n >= TOT) { o.finita = o.aperto = true; BU.forEach((q) => { if (q !== b) q.st = 0; }); } };
+    const colto = (b) => { b.preso = true; b.t = 0.26; n++; if (window.Suoni) Suoni.talpa(n); for (let i = 0; i < 10; i++) { const a = -Math.PI * Math.random(), v = 260 + Math.random() * 340; zolle.push({ x: b.x, y: b.y - 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 5 + Math.random() * 8, c: i % 3, t: 0 }); } if (n >= TOT) { o.finita = o.aperto = true; BU.forEach((q) => { if (q !== b) q.st = 0; }); } };
     const trova = (x, y) => BU.filter((b) => b.st && !b.preso && b.su > 0.25 && Math.abs(x - b.x) < 80 && y > b.y - 125 && y < b.y + 50)[0];
     o.passo = (dt) => { ora += dt; pros -= dt; if (!o.finita && pros <= 0) { sbuca(); pros = Math.max(0.42, 0.95 - n * 0.05) / VEL[o.liv]; } BU.forEach((b) => { if (b.st) { b.t -= dt; if (b.t <= 0) b.st = 0; } b.su += ((b.st ? 1 : 0) - b.su) * (1 - Math.exp(-dt * 13 * VEL[o.liv])); }); zolle = zolle.filter((q) => { q.t += dt; q.vy += 1500 * dt; q.x += q.vx * dt; q.y += q.vy * dt; return q.t < 0.8; }); };
     o.sente = (x, y) => y > 356 && y < 850; o.mano = (x, y) => (trova(x, y) ? "indice" : ""); o.giu = (x, y) => { if (!o.sente(x, y)) return false; const b = trova(x, y); if (b && !o.finita) colto(b); return true; }; o.muovi = o.su = () => {};

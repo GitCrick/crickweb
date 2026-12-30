@@ -16,7 +16,7 @@
 
   const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const FS = `precision highp float;
-uniform vec2 cen; uniform float unit, t, poss, luce, day, vic; uniform mat3 rot; uniform vec3 off, cA, cB; uniform vec4 bT, bS, S, V, N, K, sat[2]; uniform sampler2D pic, nic; uniform vec4 nB; uniform vec3 nC; // nB = centro e mezze misure della notifica, nC = angoli, quanto sporge, quanto si vede
+uniform vec2 cen; uniform float unit, t, poss, luce, day, vic; uniform mat3 rot; uniform vec3 off, cA, cB; uniform vec4 bT, bS, S, V, N, K, sat[2]; uniform sampler2D pic, nic; uniform vec4 nB; uniform vec3 nC; uniform float nY; // nB = centro e mezze misure della notifica, nC = angoli, quanto sporge, quanto si vede
 const vec3 H = vec3(${HX}, ${HY}, .072); const float D = ${D}., FI = .024;
 float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
 float rr(vec2 p, vec2 h, float r){ vec2 q = abs(p) - h + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
@@ -131,7 +131,7 @@ vec4 lastra(vec3 ro, vec3 rd, out float zt){
   for (int i = 0; i < 5; i++) {
     float z = (H.z + nC.y - float(i) * .0075 - o.z) / d.z; vec2 p = o.xy + d.xy * z; float aa = 1.1 * z / (D * unit), k = rr(p - nB.xy, nB.zw, nC.x), m = (1. - smoothstep(-aa, aa, k)) * nC.z; m *= 1. - smoothstep(-aa, aa, rr(p, H.xy - .032, .170)); if (m <= 0.) continue; if (zt > 900.) zt = z;
     vec3 g = vec3(.74, .77, .86);
-    if (i == 0) { vec2 u = vec2(p.x / (2. * (H.x - .036)) + .5, (.5 - p.y / (2. * (H.y - .036))) * ${(S9.H / S9.NH).toFixed(5)}); g = texture2D(nic, u).rgb; g = mix(g, vec3(1.), .85 * smoothstep(-.011, -.003, k)); g += ev * .10 + .16 * exp(-pow((p.x * .8 - p.y * .35 + r.x * 1.6 + .35) * 3.2, 2.)); }
+    if (i == 0) { vec2 u = vec2(p.x / (2. * (H.x - .036)) + .5, (.5 - p.y / (2. * (H.y - .036))) * ${(S9.H / S9.NH).toFixed(5)} - nY); g = texture2D(nic, u).rgb; g = mix(g, vec3(1.), .85 * smoothstep(-.011, -.003, k)); g += ev * .10 + .16 * exp(-pow((p.x * .8 - p.y * .35 + r.x * 1.6 + .35) * 3.2, 2.)); }
     c += vec4(min(g, 1.), 1.) * m * (1. - c.a);
   }
   return c * vec4(vec3(luce), 1.);
@@ -149,7 +149,7 @@ void main(){
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.error("telefono:", gl.getShaderInfoLog(fs)); flat(); return; }
   gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = {}; "cen unit t poss luce day vic rot off cA cB bT bS S V N K sat pic nic nB nC".split(" ").forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
+  const U = {}; "cen unit t poss luce day vic rot off cA cB bT bS S V N K sat pic nic nB nC nY".split(" ").forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
   const tela = document.createElement("canvas"); tela.width = S9.W; tela.height = S9.H; const g2 = tela.getContext("2d", { alpha: false });
   const trama = (n) => { const x = gl.createTexture(); gl.activeTexture(n ? gl.TEXTURE1 : gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, x); [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]].forEach(([a, b]) => gl.texParameteri(gl.TEXTURE_2D, a, b)); return x; };
   trama(1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, S9.lastra); trama(0); gl.uniform1i(U.pic, 0); gl.uniform1i(U.nic, 1);
@@ -168,38 +168,38 @@ void main(){
 
   /* ---------- notifiche: [titolo, testo, quanto restano in secondi (0 = finché serve), cosa arriva dopo] ---------- */
   const DI = inglese ? { // da scarico e durante il codice non esce niente: lì si deve arrivare da soli
-    casa: ["Unlocked", "Finish a game to get in", 5], libera: ["Unlocked", "Play as long as you like", 4],
-    chiusoB: ["The site is locked", "Unlock the phone first", 4], chiusoG: ["Not yet", "Finish a game to get in", 4],
-    vinto: ["Congratulations!", "You can scroll down now", 8], perso: ["Good game!", "You can scroll down now", 8],
+    aiuto: ["Look at the title", "The coloured numbers are the code", 5], casa: ["Unlocked", "Win a game to get in", 5], libera: ["Welcome back", "The site is already open", 4],
+    chiusoB: ["The site is locked", "Unlock the phone first", 4], chiusoG: ["Not yet", "Win a game to get in", 4],
+    vinto: ["You’re in!", "You can keep scrolling now", 10, "", "giu"], perso: ["Try again", "Win a game to get in", 5],
   } : {
-    casa: ["Sbloccato", "Finisci un gioco ed entri", 5], libera: ["Sbloccato", "Gioca quanto vuoi", 4],
-    chiusoB: ["Il sito è chiuso", "Prima sblocca il telefono", 4], chiusoG: ["Non ancora", "Finisci un gioco ed entri", 4],
-    vinto: ["Congratulazioni!", "Ora puoi scorrere il sito", 8], perso: ["Bella partita!", "Ora puoi scorrere il sito", 8],
+    aiuto: ["Guarda il titolo", "I numeri colorati sono il codice", 5], casa: ["Sbloccato", "Vinci un gioco ed entri", 5], libera: ["Bentornato", "Il sito è già aperto", 4],
+    chiusoB: ["Il sito è chiuso", "Prima sblocca il telefono", 4], chiusoG: ["Non ancora", "Vinci un gioco ed entri", 4],
+    vinto: ["Hai accesso al sito!", "Ora puoi continuare a scorrere", 10, "", "giu"], perso: ["Riprova", "Vinci un gioco ed entri", 5],
   };
   let detto = "", visibile = false, spegni = 0, cambia = 0;
   const say = (k) => { // k senza testo = la notifica rientra. Si disegna nello schermo (schermi.js); qui resta il testo per chi usa la lettura vocale
     if (detto === k) return; detto = k; clearTimeout(spegni); clearTimeout(cambia); const d = DI[k], era = visibile; visibile = false; S9.avvisa(null); if (!d) return;
     cambia = setTimeout(() => {
-      visibile = true; S9.avvisa(d); nota.textContent = `${d[0]}. ${d[1]}`;
+      visibile = true; S9.avvisa(d); nota.textContent = `${d[0].replace(/!$/, "")}. ${d[1]}`;
       if (d[2]) spegni = setTimeout(() => { if (d[3]) say(d[3]); else { visibile = false; S9.avvisa(null); } }, d[2] * 1000);
     }, era ? 260 : 30);
   };
 
   /* ---------- il codice nel titolo: quattro lettere, una per parola, diventano numeri quando il telefono chiede il codice ---------- */
-  const titolo = $("#hero-title"), SOM = { a: "4", b: "8", e: "3", g: "9", i: "1", o: "0", s: "5", t: "7" }; let CIF = [], base = null, cifre = [], inNumeri = false, aiuti = 0;
+  const titolo = $("#hero-title"), SOM = { a: "4", b: "8", e: "3", g: "9", i: "1", o: "0", s: "5", t: "7" }; let CIF = [], base = null, cifre = [], inNumeri = false;
   const lettere = () => {
     if (!titolo.getAttribute("aria-label")) titolo.setAttribute("aria-label", titolo.textContent.replace(/\s+/g, " ").trim());
     let l = [...titolo.querySelectorAll(".char")]; if (l.length) return l;
     titolo.querySelectorAll(".ht-line").forEach((r) => { const t = r.textContent; r.textContent = ""; r.setAttribute("aria-hidden", "true"); [...t].forEach((c) => { if (c === " ") { r.append(" "); return; } const e = document.createElement("span"); e.className = "char"; e.style.display = "inline-block"; e.textContent = c; r.append(e); }); });
     return [...titolo.querySelectorAll(".char")];
   };
-  const nuovoCodice = () => { // ogni volta quattro lettere diverse, sparse nel titolo e mai attaccate; vale l'ordine in cui compaiono
+  const nuovoCodice = () => { // ogni volta quattro lettere diverse, sparse nel titolo e mai attaccate; il codice si legge da sinistra a destra, come il titolo
     if (!base) { let p = -1; base = [...titolo.querySelectorAll(".ht-line")].flatMap((r) => r.textContent.trim().split(/\s+/)).flatMap((w) => { p++; return [...w].map((c) => ({ c, p })); }); }
     const l = base.map((q, i) => ({ i, p: q.p, n: SOM[q.c.toLowerCase()] })).filter((q) => q.n); let v;
     for (let k = 0; k < 400; k++) { v = [...l].sort(() => Math.random() - 0.5).slice(0, 4); if (new Set(v.map((q) => q.n)).size === 4 && v.every((q, j) => v.every((r, k) => k === j || Math.abs(q.i - r.i) > 1)) && new Set(v.map((q) => q.p)).size >= 3) break; }
-    CIF = v.map((q) => [q.i, q.n]); G.cod = v.map((q) => q.n).join("");
+    v.sort((q, r) => q.i - r.i); CIF = v.map((q) => [q.i, q.n]); G.cod = v.map((q) => q.n).join("");
   };
-  // i numeri escono uno alla volta, nell'ordine giusto ma sparsi nel titolo: mentre uno arriva, quello prima torna lettera. Nel telefono si accende il pallino corrispondente
+  // i numeri escono uno alla volta, nell'ordine giusto, e restano accesi. Poi un saltino indica quello da battere, insieme al suo pallino nel telefono
   let passoT = 0; const gira = (q, si) => {
     if (q.su === si) return; q.su = si; const giu = q.e.animate([{ scale: "1 1" }, { scale: "1 0" }], { duration: 150, easing: "ease-in", fill: "forwards" });
     setTimeout(() => { // le vicine scivolano al posto nuovo senza saltare
@@ -208,20 +208,21 @@ void main(){
       giu.cancel(); q.e.animate([{ scale: "1 0" }, { scale: "1 1" }], { duration: 340, easing: "cubic-bezier(.16, 1, .3, 1)" });
     }, 150);
   };
-  const giro = (j) => { // 1,5 s a numero, poi una pausa e si ricomincia. Con l'aiuto i numeri già usciti restano accesi
+  const salta = (q) => q.e.animate([{ translate: "0 0" }, { translate: "0 -.12em" }, { translate: "0 0" }], { duration: 460, easing: "ease-in-out" });
+  const giro = (j) => {
     if (!inNumeri) return; const lontano = document.hidden || scrollY > innerHeight * 0.8; if (lontano) { passoT = setTimeout(() => giro(j), 600); return; }
-    if (j < 4) { if (cifre[j]) gira(cifre[j], true); G.lampo(j); if (j && aiuti < 3) passoT = setTimeout(() => { gira(cifre[j - 1], false); passoT = setTimeout(() => giro(j + 1), 1050); }, 450); else passoT = setTimeout(() => giro(j + 1), 1500); }
-    else { cifre.forEach((q) => gira(q, false)); G.lampo(-1); passoT = setTimeout(() => giro(0), 1300); }
+    if (j < 4) { gira(cifre[j], true); G.lampo(j); passoT = setTimeout(() => giro(j + 1), 850); return; }
+    const q = cifre[G.codice.length]; if (q) { salta(q); G.lampo(G.codice.length); } passoT = setTimeout(() => giro(4), 1700);
   };
   const numeri = (si) => {
     if (si === inNumeri) return; inNumeri = si; clearTimeout(passoT); const l = lettere();
     if (si) { cifre = CIF.map(([i, n], j) => { const e = l[i]; e.dataset.c = j; return { e, n, c: base[i].c, su: false }; }); giro(0); return; }
     cifre.forEach((q) => gira(q, false)); G.lampo(-1); setTimeout(() => dispatchEvent(new Event("resize")), 260); // la mappa delle lettere per lo slime del cursore si rifà
   };
-  const daCapo = () => { if (!inNumeri) return; clearTimeout(passoT); cifre.forEach((q) => gira(q, false)); G.lampo(-1); passoT = setTimeout(() => giro(0), 500); }; // aiuto: il giro riparte dal primo
+  const daCapo = () => { if (!inNumeri) return; clearTimeout(passoT); const m = cifre.findIndex((q) => !q.su); if (m >= 0) { giro(m); return; } cifre.forEach((q, i) => setTimeout(() => { if (inNumeri) { salta(q); G.lampo(i); } }, 200 + i * 240)); passoT = setTimeout(() => giro(4), 2400); }; // aiuto o codice sbagliato: i quattro numeri saltano in fila
 
-  /* ---------- il sito chiuso a chiave: la pagina finisce con la prima schermata finché non si finisce un gioco ---------- */
-  const SEGNO = "crick-gioco", casa = /^(localhost|127\.)/.test(location.hostname), arrivo = !!(window.CrickLingua && CrickLingua.arrivo); // in anteprima si richiude a ogni ricarica, così si può rivedere
+  /* ---------- il sito chiuso a chiave: la pagina finisce con la prima schermata finché non si vince un gioco ---------- */
+  const SEGNO = "crick-vinto", casa = /^(localhost|127\.)/.test(location.hostname), arrivo = !!(window.CrickLingua && CrickLingua.arrivo); // in anteprima si richiude a ogni ricarica, così si può rivedere
   let chiuso = false, ultimoNo = 0, ditoY = 0;
   const dopo = () => [...hero.parentElement.children].filter((e) => e !== hero && !e.classList.contains("flow-bg")).concat($(".foot") || []);
   const misura = () => { if (chiuso) flow.style.maxHeight = `${Math.ceil(hero.offsetTop + hero.offsetHeight)}px`; };
@@ -247,7 +248,7 @@ void main(){
   // telefono: a = giro, m = quanto è coricato (0 di fronte, 1 mostra il buco)
   let a = still ? Math.PI * 2 : 0, v = 0, goal = still ? 1 : 0, drag = null, wait = 0, now = -1, moved = false, m = 0, mv = 0, colpo = 0, colpoV = 0;
   let fase = still ? "vivo" : "spento", born = still ? 1 : 0, da = 0, pl = still ? 1 : 0, seen = true, last = 0, slow = 0, mx = 0, my = 0, tx = 0, ty = 0;
-  const G = S9.gioco; let RR = [1, 0, 0, 0, 1, 0, 0, 0, 1], OF = [0, 0, 0], pezzo = false, fermo = 0, colpetto = 0; // rompicapo
+  const G = S9.gioco; if (!chiuso) G.ricorda(); let RR = [1, 0, 0, 0, 1, 0, 0, 0, 1], OF = [0, 0, 0], pezzo = false, fermo = 0, colpetto = 0; // rompicapo
   let inc = 0, incV = 0, incT = 0, ro = 0, roV = 0; const b = { x: 0, y: -HY, z: 0, vx: 0, vy: 0, vz: 0 }; // inc = telefono in verticale, ro = dondolio di lato, b = la goccia appesa, nello spazio vero
   let acceso = still, sT = still ? 9 : 0, siteT = still ? 2.2 : 0, alza = 0, luce = 1, dipinto = -1; // schermo
   // slime: x,y sullo schermo, z verso chi guarda, r grandezza, st allungamento, d direzione, n = grossezza del filo che lo lega al buco
@@ -286,7 +287,7 @@ void main(){
   const lascia = (e) => {
     if (!grab) return; const g = grab; grab = null; slimo.classList.remove("preso");
     if (fase === "tira") { if (g.go < 8) { s.vx = -2; s.vy = -3; stacca(false); } else if (Math.hypot(g.x - Pu[0], g.y - Pu[1]) > 0.62) { stacca(false); resta(g.x, g.y); } else { fase = "vivo"; da = 2; wait = 0; } return; } // solo toccata: esce da sola. Strappo veloce: conta dove è arrivato il dito. Tirata poco: torna dentro
-    if (g.go < 8) { s.vx += 1.6; s.vy += 1; S9.chiama(); return; }
+    if (g.go < 8) { if (e.type === "pointerup") entra(); return; } // basta toccarlo: ci va da solo
     const f = g.h[0], u = g.h[g.h.length - 1], dt = u ? (u[0] - f[0]) / 1000 : 0;
     if (dt > 0.01 && performance.now() - u[0] < 80) { s.vx = clamp(-14, 14, (u[1] - f[1]) / dt); s.vy = clamp(-14, 14, (u[2] - f[2]) / dt); }
     const qx = Tu[0] - s.x, qy = Tu[1] - s.y, sp = Math.hypot(s.vx, s.vy), verso = sp > 0.01 ? (s.vx * qx + s.vy * qy) / (sp * (Math.hypot(qx, qy) || 1)) : 0;
@@ -308,17 +309,17 @@ void main(){
   G.quando = (cosa, bene) => {
     const trema = (n) => { if (navigator.vibrate) try { navigator.vibrate(n); } catch (_) { /* non tutti i telefoni lo permettono */ } };
     if (cosa === "tasto") trema(8);
-    else if (cosa === "sbaglio") { trema([20, 50, 20]); roV += 2.4; detto = ""; say(""); aiuti++; daCapo(); }
-    else if (cosa === "aiuto") { detto = ""; say(""); aiuti = 3; daCapo(); }
+    else if (cosa === "sbaglio") { trema([20, 50, 20]); roV += 2.4; detto = ""; say(""); setTimeout(daCapo, 500); }
+    else if (cosa === "aiuto") { detto = ""; say("aiuto"); daCapo(); }
     else if (cosa === "codice") { trema([10, 40, 16]); incV += 1.4; numeri(false); say(chiuso ? "casa" : "libera"); }
     else if (cosa === "apre") { if (detto) say(""); pausa = false; avvicina(taglia()); }
     else if (cosa === "festa") { pausa = true; avvicina(0); if (R0) R0.sveglia(6000); Festa.via(doveTel, bene); } // il telefono torna indietro, se no copre le trombette
     else if (cosa === "pieno") { const q = G.gioco(); if (!q || G.pieno || !window.Pieno) return; trema(10); say(""); G.allargato(true); Pieno.apri({ ...q, os: G, puzzle: S9.puzzle, vista: S9.vista, mappa: Tel.suVetro, finito: () => { G.allargato(false); G.mano(-1, -1); dipinto = -1; } }); }
     else if (cosa === "chiudi") Pieno.chiudi();
     else if (cosa === "via") { trema(6); nascondi(); }
-    else if (cosa === "nota") { const via = detto === "vinto" || detto === "perso"; nascondi(); if (via) vaiGiu(); } // toccata: quella finale porta nel sito, le altre si chiudono
+    else if (cosa === "nota") { const via = detto === "vinto"; nascondi(); if (via) vaiGiu(); } // toccata: quella finale porta nel sito, le altre si chiudono
     else if (cosa === "sito") { if (G.primo) vaiGiu(); else { ultimoNo = 0; if (chiuso) no(); else vaiGiu(); } }
-    else if (cosa === "finito") { wait = 0; incV += 2.4; apri(); detto = ""; say(bene ? "vinto" : "perso"); trema([12, 40, 12, 40, 30]); }
+    else if (cosa === "finito") { if (!bene) { if (chiuso) { detto = ""; say("perso"); } return; } wait = 0; incV += 2.4; apri(); detto = ""; say("vinto"); trema([12, 40, 12, 40, 30]); } // il sito si apre solo a chi vince
   };
   // sul telefono, quando si gioca, lo schermo viene più vicino: una via di mezzo per i giochi, quasi tutto lo schermo per gli scacchi (64 caselle sono piccole per il dito)
   // 2 = quasi tutto lo schermo, sopra alle scritte. 1 = col codice da trovare: grande fino a sotto al titolo, perché i numeri sono nascosti lì
@@ -399,6 +400,7 @@ void main(){
   // quanto va portato verso chi guarda un tondo di raggio ra perché passi davanti al telefono e non attraverso. Resta sotto al dito
   const davanti = (x, y, z, ra) => { let su = 0; for (let i = 0; i < 30; i++) { const f = (D - z - su) / D, d = lontano([x * f, y * f, z + su]) - ra; if (d > -0.004) break; su += Math.max(0.02, -d * 0.7); } return Math.min(su, 2.2); };
 
+  let invito = 0, sopraS = false; slimo.addEventListener("pointerenter", (e) => { sopraS = e.pointerType === "mouse"; }); slimo.addEventListener("pointerleave", () => { sopraS = false; });
   const R0 = window.CrickRitmo; let ritardo = 0, prec = 0;
   function frame(ms) {
     const dt = clamp(0, 0.034, (ms - last) / 1000 || 0.016), raw = ritardo; last = ms; if (window.Pieno && Pieno.tutto) return; // gioco a schermo intero: il telefono dietro non si vede, non si disegna
@@ -459,6 +461,9 @@ void main(){
     } else {
       s.n = 0; s.r += (s.R * (born > 0.25 ? 1 : 0) * (grab ? 0.8 : 1) - s.r) * k * 2.2; s.z += ((grab ? mix(0.4, P[2] + 0.12, clamp(0, 1, m)) : 0.25) - s.z) * k * 2;
       let gx = s.hx + Math.sin(t * 0.55) * 0.045, gy = s.hy + Math.sin(t * 0.9) * 0.06, w = 5, z = 0.62;
+      // finché il sito è chiuso si fa notare: gira nel suo spazio e ogni tanto si lancia verso il buco del telefono, poi torna. Col mouse sopra si ferma
+      invito += ((fase === "spento" && chiuso && !grab && born >= 1 && !sopraS ? 1 : 0) - invito) * k;
+      if (invito > 0.01) { const c = (t % 4.8) - 2.2, l = c > 0 && c < 1.9 ? Math.sin(c / 1.9 * Math.PI) ** 2 * invito : 0; gx += Math.sin(t * 1.1) * 0.09 * invito; gy += Math.sin(t * 1.5) * 0.24 * invito; gx = mix(gx, Pu[0], l * 0.5); gy = mix(gy, Pu[1], l * 0.5); if (l > 0.02 && R0) R0.sveglia(120); }
       if (grab) { gx = grab.x; gy = grab.y; w = 22; z = 0.72; }
       else if (tx) { const ex = sguardo[0] - s.hx, ey = sguardo[1] - s.hy, f = 0.16 * Math.exp(-Math.hypot(ex, ey) * 0.8); gx += ex * f; gy += ey * f; } // si sporge un po' verso il cursore
       for (let i = 0, h = dt / 2; i < 2; i++) { s.vx += (w * w * (gx - s.x) - 2 * z * w * s.vx) * h; s.vy += (w * w * (gy - s.y) - 2 * z * w * s.vy) * h; s.x += s.vx * h; s.y += s.vy * h; }
@@ -491,7 +496,7 @@ void main(){
     if (n !== now) { now = n; if (sT > 1.6) siteT = 0; dipinto = -1; }
     if (ms - dipinto > (pezzo || S9.muove() ? 12 : fase === "vivo" && !G.gioco() && !G.primo ? 90 : 30) || dipinto < 0 || still) { dipinto = ms; S9.disegna(g2, { on: acceso, liv: ramp(sT / 0.95), via: ramp((sT - 1.0) / 0.85), t: siteT, ora: t }); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, tela);
       const q = S9.avviso, u = 2 * (HX - 0.036) / S9.W; if (q.a > 0) { gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, S9.lastra); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.nB, (q.x + q.l / 2) * u - (HX - 0.036), (HY - 0.036) - (q.y + q.h / 2) * u, q.l / 2 * u, q.h / 2 * u); }
-      gl.uniform3f(U.nC, q.r * u, 0.034 + 0.06 * q.k, q.a); }
+      gl.uniform1f(U.nY, q.y0 / S9.NH); gl.uniform3f(U.nC, q.r * u, 0.034 + 0.06 * q.k, q.a); }
     const c = G.tinta; for (let i = 0; i < 3; i++) { cA[i] += (c.c[i] - cA[i]) * (still ? 1 : k); cB[i] += (c.c2[i] - cB[i]) * (still ? 1 : k); }
     Tel.k = A1 * 0.85;
 
