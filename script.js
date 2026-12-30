@@ -1592,28 +1592,7 @@ void main() {
     if (window.CrickSlime) CrickSlime.quality.on.add(fit);
   })();
 
-  /* ---------- 6. Per chi lavoro: una parola che si scioglie come gomma nella successiva, ognuna col suo carattere e colore ---------- */
-  const forWord = $("#for-word");
-  if (forWord && window.CrickSlime && CrickSlime.words(forWord, [
-    ["ristorante", "800 $ 'Fraunces', serif", [232, 104, 66]],
-    ["studio medico", "700 $ 'Manrope', sans-serif", [60, 178, 188]],
-    ["negozio", "800 $ 'Bricolage Grotesque', sans-serif", [216, 150, 200]],
-    ["palestra", "400 $ 'Anton', sans-serif", [214, 192, 30]],
-    ["hotel", "400 $ 'Young Serif', serif", [206, 164, 92]],
-    ["bottega", "italic 400 $ 'Instrument Serif', serif", [112, 128, 232]],
-    ["pizzeria", "800 $ 'Fraunces', serif", [224, 74, 52]],
-    ["dentista", "700 $ 'Manrope', sans-serif", [74, 170, 214]],
-    ["boutique", "italic 400 $ 'Instrument Serif', serif", [222, 150, 156]],
-    ["officina", "400 $ 'Anton', sans-serif", [226, 128, 44]],
-    ["agriturismo", "400 $ 'Young Serif', serif", [112, 168, 88]],
-    ["studio legale", "italic 400 $ 'Instrument Serif', serif", [150, 120, 214]],
-    ["bar", "800 $ 'Fraunces', serif", [206, 128, 74]],
-    ["studio tecnico", "700 $ 'Manrope', sans-serif", [96, 134, 220]],
-    ["parrucchiere", "800 $ 'Bricolage Grotesque', sans-serif", [220, 110, 160]],
-    ["B&B", "400 $ 'Young Serif', serif", [196, 176, 96]],
-    ["centro estetico", "italic 400 $ 'Instrument Serif', serif", [232, 150, 176]],
-    ["studio foto", "400 $ 'Anton', sans-serif", [120, 196, 160]],
-  ].map(([word, font, ink]) => [T(word), font, ink]), gsap.ticker)) forWord.parentElement.classList.add("live");
+  /* ---------- 6. Per chi lavoro: i riquadrini delle attività e i loro video stanno in sorpresa.js ---------- */
 
   // lavoro vero: la schermata sta nella gelatina come gli esempi, col mouse si gonfia e al clic parte un'onda
   const shot = $("a.shot");

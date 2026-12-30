@@ -52,7 +52,7 @@
   <link rel="preload" href="fonts/InstrumentSerif-italic-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts.css?v=50">
   <link rel="stylesheet" href="vendor/lenis.css">
-  <link rel="stylesheet" href="style.css?v=142">
+  <link rel="stylesheet" href="style.css?v=145">
   <link rel="stylesheet" href="telefono.css?v=20">
 </head>
 <body>
@@ -181,11 +181,24 @@
     </div>
   </section>
 
-  <!-- PER CHI LAVORO: la parola grande si scioglie nella successiva (l'elenco vero resta per chi non vede l'animazione) -->
+  <!-- PER CHI LAVORO: ogni riquadrino apre il video fatto per quell'attività (sorpresa.js) -->
   <section class="for" id="per-chi" aria-label="Per chi lavoro">
     <h2>Che attività hai?</h2>
     <p class="for-all">Faccio siti per ristoranti, pizzerie, bar, studi medici, dentisti, negozi, boutique, palestre, parrucchieri, centri estetici, hotel, B&amp;B, agriturismi, artigiani, studi tecnici, avvocati, officine e fotografi.</p>
-    <div class="for-word" id="for-word" aria-hidden="true"></div>
+    <p class="for-guida" aria-live="polite">Tocca la tua: ti aspetta una sorpresa.</p>
+    <div class="attivita" id="attivita">
+      <button class="btn" type="button" data-video="ristorante">Ristorante</button>
+      <button class="btn" type="button" data-video="bar">Bar e pasticceria</button>
+      <button class="btn" type="button" data-video="bnb">B&amp;B</button>
+      <button class="btn" type="button" data-video="palestra">Palestra</button>
+      <button class="btn" type="button" data-video="dentista">Dentista</button>
+      <button class="btn" type="button" data-video="parrucchiere">Parrucchiere</button>
+      <button class="btn" type="button" data-video="estetista">Estetista</button>
+      <button class="btn" type="button" data-video="abbigliamento">Abbigliamento</button>
+      <button class="btn" type="button" data-video="regali">Regali e casa</button>
+      <button class="btn" type="button" data-video="professionisti">Studio professionale</button>
+      <button class="btn" type="button" data-video="altro">Un'altra attività</button>
+    </div>
   </section>
 
   <!-- METODO: schede che si impilano -->
@@ -283,17 +296,18 @@
 <script src="vendor/gsap.min.js"></script>
 <script src="vendor/ScrollTrigger.min.js"></script>
 <script src="vendor/SplitText.min.js"></script>
-<script src="lingua.js?v=4"></script>
+<script src="lingua.js?v=6"></script>
 <script src="slime.js?v=65"></script>
 <script src="effetti.js?v=28"></script>
-<script src="tasti.js?v=3"></script>
+<script src="tasti.js?v=4"></script>
 <script src="festa.js?v=2"></script>
 <script src="suoni.js?v=1"></script>
 <script src="giochi.js?v=9"></script>
 <script src="schermi.js?v=29"></script>
 <script src="pieno.js?v=4"></script>
 <script src="slimo.js?v=29"></script>
-<script src="script.js?v=177"></script>
+<script src="script.js?v=178"></script>
+<script src="sorpresa.js?v=4"></script>
 <script src="placche.js?v=17"></script>
 </body>
 </html>

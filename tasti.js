@@ -66,9 +66,9 @@ gl_FragColor=vec4(clamp(c,0.,1.)*s,s+om);}`;
   const loop = (t) => { if (window.CrickRitmo && t - last < CrickRitmo.giro() && t >= last) { requestAnimationFrame(loop); return; } const dt = Math.min(0.05, Math.max(0, t - last) / 1000); last = t; jobs.forEach((j) => j(dt)); requestAnimationFrame(loop); };
   const run = (j) => { jobs.push(j); if (jobs.length === 1) requestAnimationFrame((t) => { last = t; loop(t); }); };
 
-  /* un tasto che diventa goccia. notte / giorno = colore da fermo; solo = sul telefono, dove il cursore non c'è, ogni tanto si muove da sola */
+  /* un tasto che diventa goccia. ogni / fase = secondi del giro e turno, se sono tante; calma = non pulsa con la musica. notte / giorno = colore da fermo; solo = sul telefono, dove il cursore non c'è, ogni tanto si muove da sola */
   const INK = ["#B4512F", "#C27A4E", "#5B68C9"].map(rgb);
-  function goccia(a, { notte = "#30333F", giorno = "#17181F", solo = false } = {}) {
+  function goccia(a, { notte = "#30333F", giorno = "#17181F", solo = false, ogni = 6.5, fase = 0, calma = false } = {}) {
     if (!a || !engine()) return false;
     const cv = document.createElement("canvas"), rest = [rgb(notte), rgb(giorno)]; cv.className = "goccia-tela"; cv.setAttribute("aria-hidden", "true");
     let w = 0, h = 0, P = 0, seen = false, on = false, hold = 0, mx = 0, my = 0, F = 0, t = 0, turn = 0, base = rest[root.classList.contains("day") ? 1 : 0].slice(), idle = false;
@@ -85,9 +85,9 @@ gl_FragColor=vec4(clamp(c,0.,1.)*s,s+om);}`;
     run((dt) => {
       if (!seen || !w) return;
       if (dead()) { a.classList.remove("goccia", "accesa"); cv.remove(); seen = false; return; }
-      const to = rest[root.classList.contains("day") ? 1 : 0], b = beat(); let far = 0; t += dt; hold -= dt;
+      const to = rest[root.classList.contains("day") ? 1 : 0], b = calma ? 0 : beat(); let far = 0; t += dt; hold -= dt;
       if (hold <= 0) {
-        turn += dt; const f = turn % 6.5;
+        turn += dt; const f = turn > fase ? (turn - fase) % ogni : 0;
         if (solo && touch && !still && f > 1.4 && f < 4.6) go(Math.sin(f * 2.3) * w * 0.4, Math.sin(f * 3.7 + 1) * h * 0.38); else on = false;
       } else turn = 0;
       if (still) { B.x = 0; F = on ? 1 : 0; gx.x = mx; } else {

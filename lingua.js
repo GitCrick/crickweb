@@ -41,7 +41,8 @@ window.CrickLingua = (() => {
     "AC Consulting è uno studio di ingegneria a Benevento. Il suo sito l'ho fatto io ed è già online.": "AC Consulting is an engineering firm in Benevento. I made their website, and it's already live.",
     "Visita il sito": "Visit the site", "Apri il sito di AC Consulting": "Open the AC Consulting website", "Prima pagina del sito di AC Consulting": "Home page of the AC Consulting website", "Studio di ingegneria": "Engineering firm", "Apri il sito": "Open the site",
     // per chi lavoro
-    "Per chi lavoro": "Who I work for", "Che attività hai?": "What's your business?",
+    "Per chi lavoro": "Who I work for", "Che attività hai?": "What's your business?", "Tocca la tua: ti aspetta una sorpresa.": "Tap yours: there's a surprise waiting.",
+    "Ristorante": "Restaurant", "Bar e pasticceria": "Café and bakery", "Dentista": "Dentist", "Parrucchiere": "Hair salon", "Estetista": "Beauty salon", "Abbigliamento": "Clothing shop", "Regali e casa": "Gifts and home", "Studio professionale": "Professional practice", "Un'altra attività": "Something else",
     "Faccio siti per ristoranti, pizzerie, bar, studi medici, dentisti, negozi, boutique, palestre, parrucchieri, centri estetici, hotel, B&B, agriturismi, artigiani, studi tecnici, avvocati, officine e fotografi.": "I make websites for restaurants, pizzerias, cafés, medical practices, dentists, shops, boutiques, gyms, hair salons, beauty salons, hotels, B&Bs, farm stays, craftspeople, engineering firms, lawyers, garages and photographers.",
     "ristorante": "restaurant", "studio medico": "medical practice", "negozio": "shop", "palestra": "gym", "hotel": "hotel", "bottega": "workshop", "pizzeria": "pizzeria", "dentista": "dentist", "boutique": "boutique", "officina": "garage",
     "agriturismo": "farm stay", "studio legale": "law firm", "bar": "café", "studio tecnico": "engineering firm", "parrucchiere": "hair salon", "B&B": "B&B", "centro estetico": "beauty salon", "studio foto": "photo studio",
@@ -146,5 +147,11 @@ window.CrickLingua = (() => {
       const probe = new C(); setTimeout(() => { const ok = probe.state === "running"; probe.close(); if (ok) go(); else ["pointerup", "keydown"].forEach((n) => addEventListener(n, go, true)); }, 250);
     });
   }
+  /* il sito si apre sempre dall'inizio: ricaricando non riparte da metà pagina, e i tasti del menu non lasciano "#sezione" nell'indirizzo
+     (se no la volta dopo si aprirebbe lì, saltando il gioco, e chiudendo un video la pagina salterebbe). Un link con # ricevuto da fuori vale una volta */
+  const nav = performance.getEntriesByType("navigation")[0]; if (nav && nav.type === "reload" && !from) history.scrollRestoration = "manual";
+  const pulisci = () => { if (location.hash) history.replaceState(history.state, "", location.pathname + location.search); };
+  addEventListener("hashchange", pulisci); addEventListener("load", () => setTimeout(pulisci, 0));
+
   return { t, en, arrivo: from };
 })();
