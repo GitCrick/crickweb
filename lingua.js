@@ -128,7 +128,7 @@ window.CrickLingua = (() => {
 
   /* ---------- arrivo: stesso punto della pagina, poi il velo si alza ---------- */
   if (from) {
-    const open = () => { root.classList.remove("chiuso"); setTimeout(() => root.classList.remove("velo"), 600); history.scrollRestoration = "auto"; };
+    const open = () => { root.classList.remove("chiuso"); setTimeout(() => root.classList.remove("velo"), 600); };
     const put = () => {
       if (from.gate || from.top) return;
       const s = spots()[from.i]; if (!s) return;
@@ -147,9 +147,12 @@ window.CrickLingua = (() => {
       const probe = new C(); setTimeout(() => { const ok = probe.state === "running"; probe.close(); if (ok) go(); else ["pointerup", "keydown"].forEach((n) => addEventListener(n, go, true)); }, 250);
     });
   }
-  /* il sito si apre sempre dall'inizio: ricaricando non riparte da metà pagina, e i tasti del menu non lasciano "#sezione" nell'indirizzo
+  /* il sito si apre sempre dall'inizio: ricaricando non riparte da metà pagina (index.html, in alto), e i tasti del menu non lasciano "#sezione" nell'indirizzo
      (se no la volta dopo si aprirebbe lì, saltando il gioco, e chiudendo un video la pagina salterebbe). Un link con # ricevuto da fuori vale una volta */
-  const nav = performance.getEntriesByType("navigation")[0]; if (nav && nav.type === "reload" && !from) history.scrollRestoration = "manual";
+  const nav = performance.getEntriesByType("navigation")[0]; let eri = 0; // tornando da un'altra pagina col tasto indietro: dov'eri
+  try { eri = nav && nav.type === "back_forward" ? +sessionStorage.getItem("crick-dove") || 0 : 0; } catch (_) { /* memoria bloccata: dall'inizio */ }
+  addEventListener("pagehide", () => { try { sessionStorage.setItem("crick-dove", String(Math.round(scrollY))); } catch (_) { /* memoria bloccata */ } });
+  if (eri && !from) addEventListener("load", () => setTimeout(() => { if (typeof lenis !== "undefined" && lenis) { lenis.resize(); lenis.scrollTo(eri, { immediate: true, force: true }); } else scrollTo(0, eri); }, 60));
   const pulisci = () => { if (location.hash) history.replaceState(history.state, "", location.pathname + location.search); };
   addEventListener("hashchange", pulisci); addEventListener("load", () => setTimeout(pulisci, 0));
 

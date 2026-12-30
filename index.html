@@ -35,6 +35,8 @@
   <script>
     /* si parte di notte; di giorno solo se il visitatore l'ha già scelto col tasto */
     try { if (localStorage.getItem("crick-tema") === "giorno") { document.documentElement.classList.add("day"); document.querySelector("meta[name=theme-color]").content = "#ECEDF5"; } } catch (_) { /* memoria bloccata: notte */ }
+    /* si riparte sempre dall'inizio, mai da metà pagina: la posizione la decide il sito, non il browser. Solo col tasto indietro si torna dov'eri (lingua.js) */
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     /* lingua: italiano, a meno che il visitatore abbia scelto l'inglese (tasto o link ?lang=en). I testi li cambia lingua.js; fino ad allora la pagina non si vede */
     (function (d) {
       var l = (/[?&]lang=(en|it)\b/.exec(location.search) || [])[1];
@@ -296,7 +298,7 @@
 <script src="vendor/gsap.min.js"></script>
 <script src="vendor/ScrollTrigger.min.js"></script>
 <script src="vendor/SplitText.min.js"></script>
-<script src="lingua.js?v=6"></script>
+<script src="lingua.js?v=8"></script>
 <script src="slime.js?v=65"></script>
 <script src="effetti.js?v=28"></script>
 <script src="tasti.js?v=4"></script>
