@@ -8,6 +8,15 @@
    - cards:  le schede gelatinose di "Come lavoriamo insieme"
    Se la scheda grafica non c'è, ogni pezzo risponde null e il sito resta com'era.
    ============================================================ */
+/* RITMO: sul telefono si disegna 60 volte al secondo mentre lo si tocca o si scorre, 30 quando sta fermo. La differenza non si vede
+   (da fermo si muove tutto piano) ma la scheda grafica lavora metà: meno calore e meno batteria. Col mouse resta tutto com'era.
+   giro() = millisecondi minimi fra due disegni; sveglia(ms) = ritmo pieno per un po' (animazioni che partono da sole) */
+window.CrickRitmo = (() => {
+  const tel = !matchMedia("(hover: hover) and (pointer: fine)").matches; let fino = performance.now() + 12000;
+  const sveglia = (ms = 1600) => { fino = Math.max(fino, performance.now() + ms); };
+  if (tel) ["pointerdown", "pointermove", "touchmove", "scroll", "keydown"].forEach((n) => addEventListener(n, () => sveglia(), { passive: true, capture: true }));
+  return { tel, sveglia, giro: () => (tel && performance.now() > fino ? 31 : 10.5) };
+})();
 window.CrickSlime = (() => {
   "use strict";
   const clamp = (a, b, v) => Math.min(b, Math.max(a, v));
@@ -23,7 +32,7 @@ window.CrickSlime = (() => {
     const plain = Math.max(...c) - Math.min(...c) < 30, d = plain ? 0.1 : 0.84 * Math.pow(v / 255, 2.5);
     return v / 255 + (d - v / 255) * day.v;
   });
-  const pace = () => { let sum = 0; return (dt, now) => { sum += dt; if (sum < 10.5 && !now) return 0; const v = sum; sum = 0; return v; }; };
+  const pace = () => { let sum = 0; return (dt, now) => { sum += dt; if (sum < CrickRitmo.giro() && !now) return 0; const v = sum; sum = 0; return v; }; };
   const quality = { k: 1, on: new Set(), change(k) { quality.k = k; quality.on.forEach((f) => f()); } };
   function guard(ticker) {
     const STEPS = [1, 0.8, 0.64, 0.5]; let step = 0, sum = 0, n = 0, slow = 0, before = 0, rest = 3000;
@@ -1072,11 +1081,11 @@ void main() {
     stack.classList.add("goo");
     const ro = new ResizeObserver(fit); list.forEach((o) => ro.observe(o.el)); quality.on.add(fit);
 
-    let visible = false, dead = false;
+    let visible = false, dead = false; const passo = pace();
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (!visible) list.forEach((o) => { o.y = null; }); }, { rootMargin: "60px" }).observe(stack);
     glc.addEventListener("webglcontextlost", () => { dead = true; stack.classList.remove("goo"); list.forEach((o) => o.cv.remove()); });
     ticker.add((t, dt) => {
-      if (!visible || dead) return;
+      if (!visible || dead || !(dt = passo(dt))) return;
       const f = clamp(0.3, 3, dt / 16.7), rects = list.map((o) => o.el.getBoundingClientRect());
       list.forEach((o, i) => {
         const r = rects[i], next = rects[i + 1];
@@ -1093,5 +1102,71 @@ void main() {
     return true;
   }
 
-  return { cards, pool, waves, words, frame, button, guard, quality, link, day, first: () => first, quiet: () => quiet, calmDown: () => calmDown() };
+  /* ---------- I quattro contatti sul telefono ----------
+     Una tela loro, dentro alla sezione: scorre insieme alla pagina, così scorrendo i tasti non tremano e restano attaccati alle icone.
+     Si colora solo il quadrato attorno a ogni tasto. draw(t, o, W, H): o.at = centro, raggio (pixel della pagina), schiacciamento; il resto come in pool */
+  function pals(host) {
+    const cv = document.createElement("canvas"), gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false }); if (!gl) return null;
+    cv.className = "pal-tela"; cv.setAttribute("aria-hidden", "true"); host.prepend(cv);
+    const FRAG = `
+precision highp float;
+uniform float H, dpr, t, day, pglue; uniform vec4 pal[4], pax[4]; uniform vec3 pca[4], pcb[4];
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, H - gl_FragCoord.y) / dpr; vec3 L = normalize(vec3(-.45, .7, .55));
+  float D = 1e4, S = 0., k = .001, lamp = 0., Sl = 0., Rd = 1.; vec2 o = vec2(0.), So = vec2(0.); vec3 ca = vec3(0.), cb = vec3(0.), halo = vec3(0.), Sa = vec3(0.), Sb = vec3(0.);
+  for (int i = 0; i < 4; i++) {
+    float R = pal[i].z; vec2 v = p - pal[i].xy; if (R < 1.) continue;
+    float g0 = max(0., 1. - max(length(v) - R * .9, 0.) / (R * 2.4)), on = pax[i].z * (.92 + .08 * sin(t * 2.4));
+    halo += mix(pca[i], vec3(1.), .12) * g0 * g0 * g0 * (.34 * g0 * g0 * g0 + .22) * on;
+    if (dot(v, v) > R * R * 4.) continue;
+    vec2 u = pax[i].xy; float a = dot(v, u), c = dot(v, vec2(-u.y, u.x)), z = pal[i].w;
+    a /= 1. - z; c /= 1. + .6 * z; v = a * u + c * vec2(-u.y, u.x);
+    vec3 A = pca[i], B = pcb[i];
+    if (i == 1) {
+      float h = length(v / R * .5 + .5 - vec2(.27, 1.04)) / 1.22;
+      A = mix(vec3(1., .86, .42), vec3(.99, .36, .26), smoothstep(.06, .42, h)); A = mix(A, vec3(.87, .15, .58), smoothstep(.38, .62, h)); A = mix(A, vec3(.36, .33, .90), smoothstep(.62, .96, h)); B = A;
+    }
+    float n = float(i) * 2.1;
+    v += R * vec2(.030 * sin(v.y / R * 2.6 + t * 1.3 + n) + .012 * sin(v.y / R * 5.1 - t * 1.7), .030 * cos(v.x / R * 2.4 - t * 1.1 + n) + .012 * cos(v.x / R * 4.7 + t * 1.5));
+    float d = length(v) - R;
+    if (pax[i].w > .5) { k = R * mix(.015, .24, pglue); float w = exp(clamp(-d / k, -30., 30.)); S += w; So += w * v / R; Sa += w * A; Sb += w * B; Sl += w * pax[i].z; }
+    else if (d < D) { D = d; o = v / R; ca = A; cb = B; lamp = pax[i].z; }
+  }
+  if (S > 0.) { float d = -k * log(S); if (d < D) { D = d; o = So / S; ca = Sa / S; cb = Sb / S; lamp = Sl / S; } }
+  float top = max(halo.r, max(halo.g, halo.b)), hd = min(.55, top * 1.2);
+  vec4 sotto = mix(vec4(halo, 0.), vec4(halo / (top + 1e-4) * hd, hd), day);
+  float px = .55 / dpr, cov = 1. - smoothstep(-px, px, D); vec3 q3 = vec3(0.);
+  if (cov > 0.) {
+    vec3 m3 = vec3(o.x, -o.y, sqrt(max(.03, 1. - dot(o, o)))); float l = max(dot(m3, L), 0.), s = max(dot(reflect(vec3(0., 0., -1.), m3), normalize(vec3(-.80, .92, .22))), 0.);
+    q3 = mix(ca, cb, smoothstep(-.55, .95, dot(o, vec2(.55, .78)) + .10 * sin(o.x * 3. + t * .6)));
+    q3 = mix(q3, mix(ca, vec3(1.), .45), .5 * exp(-3.4 * dot(o + vec2(.45, .55), o + vec2(.45, .55))));
+    q3 = q3 * (.50 + .55 * l) + q3 * .45 * pow(max(1. - m3.z, 0.), 1.6) + pow(s + 1e-4, 9.) * .12 + mix(ca, vec3(1.), .25) * .30 * lamp * exp(-1.6 * dot(o, o));
+    q3 = clamp(q3 + clamp((s - .975) / .02, 0., 1.) * .5, 0., 1.);
+  }
+  gl_FragColor = sotto * (1. - cov) + vec4(q3, 1.) * cov;
+}`;
+    let U = null, vuota = true;
+    const setup = async () => {
+      const P = finish(gl, await link(gl, FRAG), ["H", "dpr", "t", "day", "pglue", "pal", "pax", "pca", "pcb"]); if (!P) return; gl.useProgram(P.pr); U = P.U;
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    };
+    cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); U = null; }); cv.addEventListener("webglcontextrestored", setup); setup();
+    const via = () => { gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
+    return {
+      spegni() { if (U && !vuota) { via(); vuota = true; } },
+      draw(t, o, W, H) {
+        if (!U) return; const d = Math.min(window.devicePixelRatio || 1, 2) * Math.max(0.7, quality.k), w = Math.round(W * d), h = Math.round(H * d);
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
+        via(); vuota = false; gl.enable(gl.SCISSOR_TEST);
+        gl.uniform1f(U.H, h); gl.uniform1f(U.dpr, d); gl.uniform1f(U.t, t); gl.uniform1f(U.day, day.v); gl.uniform1f(U.pglue, o.glue); gl.uniform4fv(U.pal, o.qui); gl.uniform4fv(U.pax, o.ax); gl.uniform3fv(U.pca, o.ca); gl.uniform3fv(U.pcb, o.cb);
+        for (let i = 0; i < 4; i++) {
+          const x = o.qui[i * 4], y = o.qui[i * 4 + 1], R = o.qui[i * 4 + 2]; if (R < 1) continue; const q = R * (o.ax[i * 4 + 2] > 0.01 ? 3.35 : 1.4);
+          const x0 = Math.max(0, Math.floor((x - q) * d)), x1 = Math.min(w, Math.ceil((x + q) * d)), y0 = Math.max(0, Math.floor(h - (y + q) * d)), y1 = Math.min(h, Math.ceil(h - (y - q) * d));
+          if (x1 <= x0 || y1 <= y0) continue; gl.scissor(x0, y0, x1 - x0, y1 - y0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+      },
+    };
+  }
+
+  return { cards, pals, pool, waves, words, frame, button, guard, quality, link, day, first: () => first, quiet: () => quiet, calmDown: () => calmDown() };
 })();

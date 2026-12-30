@@ -739,6 +739,7 @@ if (mailBtn) {
       btns.forEach((el, i) => { const [a, b] = PAL[el.id]; for (let j = 0; j < 3; j++) { pals.ca[i * 3 + j] = a[j] / 255; pals.cb[i * 3 + j] = b[j] / 255; } });
       palTip.className = "pal-tip"; palTip.setAttribute("aria-hidden", "true"); palTip.textContent = T(finePointer ? "Si sono appiccicati: clicca per dividerli" : "Appiccicati! Tocca per dividerli");
       $(".contact", arena).append(palTip); arena.classList.add("slimes"); pals.live = true;
+      if (!finePointer) { pals.tela = CrickSlime.pals(arena); pals.qui = new Float32Array(16); }
       measurePals(); new ResizeObserver(measurePals).observe(arena); document.fonts.ready.then(measurePals);
       pals.list.forEach((o) => {
         o.el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") o.hold = true; });
@@ -776,7 +777,8 @@ if (mailBtn) {
       // ogni volta che si arriva ai contatti ripartono dai quattro angoli: mai ammucchiati
       if (!pals.on) pals.fresh = true; else if (pals.fresh || !pals.W) { pals.list.forEach((o) => { o.x = null; }); measurePals(); if (pals.list[0].x === null) return; pals.fresh = false; }
       const { W, H, R, top, box, list, pair } = pals, base = small ? 34 : 62, ready = pals.show >= 2;
-      if (!pals.on) { if (pair) { if (!pair.gone) parting(false); pals.pair = null; pals.glue = 0; } list.forEach((o) => { if (o.size) { o.size = 0; o.box.style.opacity = 0; o.el.classList.remove("live"); } }); return; }
+      if (pals.on && pals.show < 2 && window.CrickRitmo) CrickRitmo.sveglia(300); // mentre nascono, ritmo pieno
+      if (!pals.on) { if (pals.tela) pals.tela.spegni(); if (pair) { if (!pair.gone) parting(false); pals.pair = null; pals.glue = 0; } list.forEach((o) => { if (o.size) { o.size = 0; o.box.style.opacity = 0; o.el.classList.remove("live"); } }); return; }
       list.forEach((o, i) => {
         o.stop = o.hold || o.el.matches(":focus-visible");
         const glued = pair && !pair.gone && (pair.a === o || pair.b === o), want = o.stop ? 0 : glued ? base * 0.5 : base, turnBy = 0.5 * Math.sin(t * 0.37 + i * 2.3) * s;
@@ -827,9 +829,11 @@ if (mailBtn) {
         const g = clamp(0, 1, (pals.show - i * 0.14) / 1.1), born4 = 1 - (1 - g) ** 3 * Math.cos(g * 7); // nascono uno dopo l'altro
         const size = R * born4 * (1 + 0.04 * o.lamp) * (1 + 0.04 * (fx ? fx.music.level : 0)); o.size = size;
         pals.at.set([(ox + o.x) / px, (oy + o.y) / px, size / px, o.sq], i * 4); pals.ax.set([o.ux, o.uy, o.lamp, p2 && (p2.a === o || p2.b === o) ? 1 : 0], i * 4);
+        if (pals.qui) pals.qui.set([o.x, o.y, size, o.sq], i * 4);
         o.box.style.translate = `${(o.x - R).toFixed(2)}px ${(o.y - R).toFixed(2)}px`; o.box.style.scale = Math.max(0.01, born4).toFixed(3); o.box.style.opacity =ramp((g - 0.35) / 0.4).toFixed(3);
         o.el.classList.toggle("live", g > 0.6);
       });
+      if (pals.tela) pals.tela.draw(t, pals, W, H);
       if (p2 && !p2.gone) { // l'avviso sta sopra ai due, senza uscire dallo schermo
         const tw = palTip.offsetWidth, th = palTip.offsetHeight, y = Math.min(p2.a.y, p2.b.y) - R - th - 10;
         palTip.style.translate = `${clamp(8, W - tw - 8, (p2.a.x + p2.b.x - tw) / 2).toFixed(1)}px ${(y < 8 ? Math.max(p2.a.y, p2.b.y) + R + 10 : y).toFixed(1)}px`;
@@ -852,7 +856,7 @@ if (mailBtn) {
     let stuck = false;
     const stick = () => {
       if (finePointer) return;
-      const on = ((small || turn.site > 0.5) && turn.sum > 0.3) || (sign.sum > 0.6 && sign.boom < 0.98 && born <= 0) || pals.on > 0;
+      const on = ((small || turn.site > 0.5) && turn.sum > 0.3) || (sign.sum > 0.6 && sign.boom < 0.98 && born <= 0); // nei contatti no: i tasti hanno una tela loro che scorre con la pagina, lo sfondo resta fermo e non trema
       if (on !== stuck) { stuck = on; view.classList.toggle("stuck", on); if (!on) view.style.transform = ""; }
       if (on) view.style.transform = `translate3d(0, ${clamp(0, flow.offsetHeight - view.offsetHeight, -flow.getBoundingClientRect().top)}px, 0)`;
     };
@@ -860,7 +864,7 @@ if (mailBtn) {
     addEventListener("scroll", () => { if (stuck && Math.abs(view.getBoundingClientRect().top) > innerHeight * 0.5) stick(); }, { passive: true });
     const opt = { pixels: small ? 5e5 : 9e5, dim: 1, icons, shape, calm: 0, logo: new Float32Array((LOGOS.length + bits.length) * 3), word: plasma,
       // mentre si scorre, elmetto e scritta si disegnano a ogni fotogramma: così restano attaccati alle parole
-      lock: () => { const moved = rolled; rolled = false; return moved && !stuck && ((sign.sum > 0 && sign.boom < 1) || turn.sum > 0 || pals.on > 0); }, pals };
+      lock: () => { const moved = rolled; rolled = false; return moved && !stuck && ((sign.sum > 0 && sign.boom < 1) || turn.sum > 0 || (finePointer && pals.on > 0)); }, pals: finePointer ? pals : null };
 
     /* loghi che nuotano: ognuno gira attorno al suo posto, si scansa dagli altri e resta dentro lo schermo.
        Misure in "lati": 1 = radice di (larghezza x altezza), come le grandezze delle gocce */
@@ -1069,7 +1073,7 @@ if (mailBtn) {
       moveIcons(t, dt, thump);
       movePals(t, Math.min(0.04, dt / 1000));
       if (born > 0) moveLogos(t, Math.min(0.05, dt / 1000));
-      opt.fine = small && born > 0 ? 1.32e6 : 0; // telefono: nei contatti lo sfondo diventa più nitido, come le icone. Qui non ci sono oggetti 3D né scritta: ce la fa
+      opt.fine = small && born > 0 ? 9e5 : 0; // telefono: nei contatti lo sfondo diventa più nitido, come le icone. Qui non ci sono oggetti 3D né scritta: ce la fa
       opt.calm = ramp((born - 0.6) / 1.8); opt.dim += (1 - opt.dim) * opt.calm;
       const logo = (b, i) => {
         if (born <= 0) { opt.logo[i * 3] = opt.logo[i * 3 + 2] = 0; return; }
@@ -1582,7 +1586,7 @@ void main() {
     gsap.ticker.add((t, dt) => {
       if (!visible || !ready || dead) return;
       held += dt;
-      if (held < 10.5 && gsap.getProperty(track, "x") === last) return;
+      if (held < (window.CrickRitmo ? CrickRitmo.giro() : 10.5) && gsap.getProperty(track, "x") === last) return;
       draw(t, held); held = 0;
     });
     if (window.CrickSlime) CrickSlime.quality.on.add(fit);

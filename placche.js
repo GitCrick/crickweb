@@ -119,6 +119,7 @@ void main(){ vec4 a=vec4(0); for(int i=0;i<aa;i++) a+=shot(q+px*(aa==2?vec2(i,i)
   };
   let last = 0, on = false;
   const frame = (t) => {
+    if (window.CrickRitmo && t >= last && t - last < CrickRitmo.giro()) { requestAnimationFrame(frame); return; } // sul telefono, da fermo, basta metà dei disegni
     const s = Math.min(0.05, Math.max(0, t - last) / 1000); last = t; let busy = false;
     list.forEach((o) => {
       if (!o.seen || !o.view || o.view.lost()) return; busy = true;

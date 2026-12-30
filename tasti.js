@@ -63,7 +63,7 @@ gl_FragColor=vec4(clamp(c,0.,1.)*s,s+om);}`;
   const buio = () => (root.classList.contains("day") ? 0 : 1); // di giorno niente aloni attorno ai tasti
 
   const jobs = []; let last = 0;
-  const loop = (t) => { const dt = Math.min(0.05, Math.max(0, t - last) / 1000); last = t; jobs.forEach((j) => j(dt)); requestAnimationFrame(loop); };
+  const loop = (t) => { if (window.CrickRitmo && t - last < CrickRitmo.giro() && t >= last) { requestAnimationFrame(loop); return; } const dt = Math.min(0.05, Math.max(0, t - last) / 1000); last = t; jobs.forEach((j) => j(dt)); requestAnimationFrame(loop); };
   const run = (j) => { jobs.push(j); if (jobs.length === 1) requestAnimationFrame((t) => { last = t; loop(t); }); };
 
   /* un tasto che diventa goccia. notte / giorno = colore da fermo; solo = sul telefono, dove il cursore non c'è, ogni tanto si muove da sola */

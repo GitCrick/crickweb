@@ -45,6 +45,7 @@ html.a-chiave .flow { overflow: clip; }
   .tel-vivo.tel-grande .tel { translate: calc(var(--tel-h) * .26 + var(--gutter) - 49vw) var(--zy, 0px); }
   .hero-title, .hero-foot { transition: opacity .35s ease; }
   .tel-grande :is(.hero-title, .hero-foot) { opacity: .12 !important; pointer-events: none; }
+  .tel-grande.tel-codice .hero-title { opacity: 1 !important; } /* i numeri del codice stanno nel titolo */
 }
 @media (max-width: 860px) and (max-height: 700px) {
   .hero-inner { gap: 8px; padding-top: 66px; }

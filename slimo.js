@@ -265,7 +265,7 @@ void main(){
     fase = "entra"; da = 0; grab = null; slimo.classList.remove("preso"); s.da = [s.x * k, s.y * k, s.z]; say("");
   };
   const stacca = (preso) => { // la goccia è uscita: il telefono si spegne
-    fase = "spento"; da = 0; numeri(false); avvicina(false); hero.classList.remove("tel-vivo"); a -= Math.round(a / TAU) * TAU; goal = 0; drag = null; box.classList.remove("preso"); colpoV = 2.2;
+    fase = "spento"; da = 0; numeri(false); pausa = false; avvicina(0); hero.classList.remove("tel-vivo"); a -= Math.round(a / TAU) * TAU; goal = 0; drag = null; box.classList.remove("preso"); colpoV = 2.2;
     if (navigator.vibrate && preso) try { navigator.vibrate(16); } catch (_) { /* non tutti i telefoni lo permettono */ }
     say(preso ? "tieni" : "");
   };
@@ -311,8 +311,8 @@ void main(){
     else if (cosa === "sbaglio") { trema([20, 50, 20]); roV += 2.4; detto = ""; say(""); aiuti++; daCapo(); }
     else if (cosa === "aiuto") { detto = ""; say(""); aiuti = 3; daCapo(); }
     else if (cosa === "codice") { trema([10, 40, 16]); incV += 1.4; numeri(false); say(chiuso ? "casa" : "libera"); }
-    else if (cosa === "apre") { if (detto) say(""); avvicina(G.schermo === "scacchi" ? 2 : G.schermo === "casa" || G.schermo === "blocco" ? 0 : 1); }
-    else if (cosa === "festa") { avvicina(0); Festa.via(doveTel, bene); } // il telefono torna indietro, se no copre le trombette
+    else if (cosa === "apre") { if (detto) say(""); pausa = false; avvicina(taglia()); }
+    else if (cosa === "festa") { pausa = true; avvicina(0); if (R0) R0.sveglia(6000); Festa.via(doveTel, bene); } // il telefono torna indietro, se no copre le trombette
     else if (cosa === "pieno") { const q = G.gioco(); if (!q || G.pieno || !window.Pieno) return; trema(10); say(""); G.allargato(true); Pieno.apri({ ...q, os: G, puzzle: S9.puzzle, vista: S9.vista, mappa: Tel.suVetro, finito: () => { G.allargato(false); G.mano(-1, -1); dipinto = -1; } }); }
     else if (cosa === "chiudi") Pieno.chiudi();
     else if (cosa === "via") { trema(6); nascondi(); }
@@ -321,17 +321,19 @@ void main(){
     else if (cosa === "finito") { wait = 0; incV += 2.4; apri(); detto = ""; say(bene ? "vinto" : "perso"); trema([12, 40, 12, 40, 30]); }
   };
   // sul telefono, quando si gioca, lo schermo viene più vicino: una via di mezzo per i giochi, quasi tutto lo schermo per gli scacchi (64 caselle sono piccole per il dito)
-  let quanto = 0; const avvicina = (n) => {
-    n = n && small() && fase === "vivo" ? +n : 0; if (quanto === n) return; quanto = n; hero.classList.toggle("tel-grande", n > 0); if (!n) return;
-    let y = 0; for (let e = box; e; e = e.offsetParent) y += e.offsetTop; const a = box.offsetHeight, h = n > 1 ? Math.min(innerHeight - 92, (innerWidth - 16) / 0.505) : Math.min(innerHeight * 0.82, (innerWidth - 56) / 0.505);
-    box.style.setProperty("--zs", Math.max(1, h / a).toFixed(3)); box.style.setProperty("--zy", `${(80 + (innerHeight - 88) / 2 - (y - scrollY) - a / 2).toFixed(0)}px`);
+  // 2 = quasi tutto lo schermo, sopra alle scritte. 1 = col codice da trovare: grande fino a sotto al titolo, perché i numeri sono nascosti lì
+  let quanto = 0, pausa = false; const taglia = () => (pausa || !(fase === "vivo" || (fase === "entra" && da > 1.7)) ? 0 : G.schermo === "blocco" ? 1 : 2), avvicina = (n, rifai) => {
+    n = small() ? n : 0; if (quanto === n && !rifai) return; quanto = n; hero.classList.toggle("tel-grande", n > 0); hero.classList.toggle("tel-codice", n === 1); if (!n) return;
+    let y = 0; for (let e = box; e; e = e.offsetParent) y += e.offsetTop; const a = box.offsetHeight, su = n > 1 ? 80 : riga.getBoundingClientRect().bottom + scrollY + 12, giu = n > 1 ? innerHeight - 8 : innerHeight - 30, h = Math.min(giu - su - (n > 1 ? 4 : 0), (innerWidth - 16) / 0.505);
+    box.style.setProperty("--zs", Math.max(1, h / a).toFixed(3)); box.style.setProperty("--zy", `${((su + giu) / 2 - y - a / 2).toFixed(0)}px`);
   };
+  addEventListener("resize", () => { if (quanto && scrollY < 20) avvicina(quanto, true); });
   // col mouse sopra, il telefono cede appena in profondità dalla parte del cursore, come se si appoggiasse un dito. Durante i giochi sta fermo
   const tocco = { x: 0, y: 0, z: 0, X: 0, Y: 0, Z: 0 };
   box.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const q = !still && !drag && !pezzo && fase !== "entra" && !(acceso && G.gioco()), r = box.getBoundingClientRect(); tocco.X = q ? clamp(-1, 1, ((e.clientX - r.left) / r.width) * 2 - 1) : 0; tocco.Y = q ? clamp(-1, 1, ((e.clientY - r.top) / r.height) * 2 - 1) : 0; tocco.Z = q ? 1 : 0; });
   box.addEventListener("pointerleave", () => { tocco.X = tocco.Y = tocco.Z = 0; });
   box.addEventListener("pointerleave", () => G.mano(-1, -1));
-  addEventListener("scroll", () => { if (scrollY > 60) avvicina(false); }, { passive: true }); // se si scorre via, il telefono torna al suo posto
+  addEventListener("scroll", () => { if (scrollY > 60) avvicina(0); else if (scrollY < 20) avvicina(taglia()); }, { passive: true }); // se si scorre via, il telefono torna al suo posto; tornando in cima si riavvicina
   addEventListener("keydown", (e) => { // su PC il codice si può battere sulla tastiera
     if (!inGioco() || G.schermo !== "blocco" || e.ctrlKey || e.metaKey || e.altKey || (e.target.closest && e.target.closest("input, textarea")) || !(/^[0-9]$/.test(e.key) || e.key === "Backspace")) return;
     e.preventDefault(); box.classList.add("cifre"); G.scrivi(e.key === "Backspace" ? "<" : e.key);
@@ -397,14 +399,16 @@ void main(){
   // quanto va portato verso chi guarda un tondo di raggio ra perché passi davanti al telefono e non attraverso. Resta sotto al dito
   const davanti = (x, y, z, ra) => { let su = 0; for (let i = 0; i < 30; i++) { const f = (D - z - su) / D, d = lontano([x * f, y * f, z + su]) - ra; if (d > -0.004) break; su += Math.max(0.02, -d * 0.7); } return Math.min(su, 2.2); };
 
+  const R0 = window.CrickRitmo; let ritardo = 0, prec = 0;
   function frame(ms) {
-    const dt = clamp(0, 0.034, (ms - last) / 1000 || 0.016), raw = ms - last; last = ms; if (window.Pieno && Pieno.tutto) return; // gioco a schermo intero: il telefono dietro non si vede, non si disegna
+    const dt = clamp(0, 0.034, (ms - last) / 1000 || 0.016), raw = ritardo; last = ms; if (window.Pieno && Pieno.tutto) return; // gioco a schermo intero: il telefono dietro non si vede, non si disegna
     const r = seen ? box.getBoundingClientRect() : null; if (!r || r.bottom < -80) return;
     const go = !$(".loader.loader-on") && !root.classList.contains("intro-on"), t = still ? 0 : ms / 1000, mob = small(); // si parte quando il caricamento ha finito
     size();
     if (!placed) { placed = true; s.x = s.hx - 0.6; s.y = s.hy + 4; code.forEach((c) => { c[0] = s.x; c[1] = s.y; }); }
     if (go && born < 1) born = Math.min(1, born + dt / 1.5);
-    if (!still && born >= 1) { slow = raw > 24 && raw < 200 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 20 && scale > 1) { scale = Math.max(1, scale - 0.25); slow = 0; } } // se il dispositivo fatica, meno nitido
+    if (!still && born >= 1) { slow = raw > 24 && raw < 200 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 20 && scale > 1.25) { scale = Math.max(1.25, scale - 0.25); slow = 0; } }
+    if (R0 && (fase === "entra" || fase === "tira" || da < 1.4 || Math.abs(v) > 0.4 || grab || drag)) R0.sveglia(500); // quando si muove davvero, ritmo pieno // se il dispositivo fatica, meno nitido
     da += dt; const k = 1 - Math.exp(-dt * 3.5); mx += (tx - mx) * k; my += (ty - my) * k;
 
     if (drag) v *= Math.exp(-dt * 7); // dito fermo: il giro si spegne
@@ -433,7 +437,7 @@ void main(){
       W = [0, 1, 2].map((i) => mix(s.da[i], P[i] + A[i] * dist, u)); W[2] += Math.sin(u * Math.PI) * 0.22; s.r = p >= 1 ? 0 : s.r + (Math.max(0.02, rr) - s.r) * (1 - Math.exp(-dt * 26)); s.n = da > 0.5 && p < 1 ? orl * Math.min(1, (da - 0.5) / 0.15) : 0;
       const f = D / (D - W[2]); s.x = W[0] * f; s.y = W[1] * f; s.z = W[2]; s.vx = s.vy = 0;
       if (!acceso && da > 0.95) { acceso = true; G.azzera(); if (G.schermo === "blocco") nuovoCodice(); incV -= 1.2; sT = siteT = 0; luce = 1; if (navigator.vibrate) try { navigator.vibrate([14, 60, 24]); } catch (_) { /* non tutti i telefoni lo permettono */ } }
-      if (da > 1.7) hero.classList.add("tel-vivo");
+      if (da > 1.7) { hero.classList.add("tel-vivo"); if (scrollY < 60) avvicina(taglia()); } // lo slime è dentro: il telefono si accende e viene vicino
       if (da > 3.05) { fase = "vivo"; da = 0; wait = 0; s.x = Pu[0]; s.y = Pu[1]; b.x = P[0]; b.y = P[1]; b.z = P[2]; b.vx = b.vy = b.vz = 0; s.r = 0; if (G.schermo === "blocco") numeri(true); else say(chiuso ? "casa" : "libera"); }
     } else if (fase === "vivo") {
       // la goccia appesa ha un peso: il telefono si muove, lei resta indietro, dondola e si allunga. Se il telefono gira, la forza la butta in fuori
@@ -505,7 +509,7 @@ void main(){
     const largo = fase === "vivo" || fase === "tira" || (fase === "entra" && s.r < 0.05) ? 76 : Math.max(76, s.R * unit * 2.3), via = still;
     slimo.style.translate = `${(cx + s.x * unit).toFixed(1)}px ${(cy - s.y * unit).toFixed(1)}px`; slimo.style.setProperty("--g", `${largo.toFixed(0)}px`); if (slimo.hidden !== via) slimo.hidden = via;
   }
-  const loop = (ms) => { requestAnimationFrame(loop); if (ms - last < 7.4) return; frame(ms); }; // sugli schermi a 240 Hz bastano 120 disegni al secondo
+  const loop = (ms) => { requestAnimationFrame(loop); ritardo = ms - prec; prec = ms; if (ms - last < (R0 ? R0.giro() : 10.5)) return; frame(ms); }; // il ritmo lo decide CrickRitmo (slime.js)
   cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); flat(); apri(); seen = false; });
   new IntersectionObserver(([e]) => { if (!hero.classList.contains("tel-piatto")) seen = e.isIntersecting; }, { rootMargin: "80px" }).observe(hero);
   if (still) { G.fine(); slimo.hidden = true; addEventListener("resize", () => frame(performance.now())); frame(performance.now()); if (document.fonts) document.fonts.ready.then(() => frame(performance.now())); } else requestAnimationFrame(loop);

@@ -34,7 +34,7 @@ window.Pieno = (() => {
     liv.hidden = !l; if (l) { if (liv.children.length !== l.length || liv.firstChild.textContent !== l[0]) { liv.setAttribute("aria-label", c.g.titolo); liv.innerHTML = l.map((q, i) => `<button type="button" data-n="${i}">${q}</button>`).join(""); } [...liv.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === c.g.liv))); }
   };
   const quadro = (ms) => {
-    raf = requestAnimationFrame(quadro); const dt = lim((ms - prima) / 1000, 0, 0.034); prima = ms; k = lim(k + (verso * dt) / 0.72); misura();
+    raf = requestAnimationFrame(quadro); if (window.CrickRitmo) { if (k < 1 || (c && c.n === "talpa")) CrickRitmo.sveglia(300); if (ms - prima < CrickRitmo.giro()) return; } const dt = lim((ms - prima) / 1000, 0, 0.034); prima = ms; k = lim(k + (verso * dt) / 0.72); misura();
     if (k >= 1 && verso > 0) { if (!P.tutto && window.gsap) gsap.ticker.sleep(); P.tutto = true; c.os.passo(dt); if (!c) return; } const e = piega(k), v = c.vista; let m = m1, b = [vw / W, 0, 0, vh / H, 0, 0];
     if (k < 1) { // dal telefono, storto com'è in quel momento, a dritto e grande
       const o = c.mappa(0, 0), a = c.mappa(W, 0), d = c.mappa(0, H), m0 = [(a[0] - o[0]) / W, (a[1] - o[1]) / W, (d[0] - o[0]) / H, (d[1] - o[1]) / H, o[0], o[1]]; m = m0.map((q, i) => mix(q, m1[i], e)); b = m0.map((q, i) => mix(q, b[i], piega(lim(k * 1.12)))); }

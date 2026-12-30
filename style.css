@@ -1675,6 +1675,8 @@ button, a, summary { touch-action: manipulation; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--d) * .02);
   border: 0; border-radius: 50%; background: none; box-shadow: none; transition: none; translate: none; pointer-events: none; touch-action: manipulation;
 }
+.finale.slimes { isolation: isolate; }
+.pal-tela { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; } /* telefono: gli slime dei contatti (slime.js, pals) */
 .pal { position: absolute; left: 0; top: 0; width: var(--d); height: var(--d); opacity: 0; will-change: translate; }
 .finale.slimes .contact-btn.live { pointer-events: auto; }
 .finale.slimes .contact-btn:hover { translate: none; rotate: none; }
