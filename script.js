@@ -8,6 +8,7 @@ const CONFIG = {
   instagram: "cristian_casaretti", // nome del profilo senza @
 };
 
+const L = window.CrickLingua || { t: (s) => s, en: false, arrivo: null }, T = L.t; // T("testo") = lo stesso testo nella lingua scelta (dizionario in lingua.js)
 const $ = (s, r = document) => r.querySelector(s);
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function esc(s) {
@@ -31,7 +32,7 @@ if (window.Lenis && !reduceMotion) {
   const root = document.documentElement, btn = $("#tema");
   if (!btn) return;
   const paint = () => {
-    const on = root.classList.contains("day"), label = on ? "Passa alla modalità notte" : "Passa alla modalità giorno";
+    const on = root.classList.contains("day"), label = T(on ? "Passa alla modalità notte" : "Passa alla modalità giorno");
     if (window.CrickSlime && CrickSlime.day) CrickSlime.day.v = on ? 1 : 0;
     btn.setAttribute("aria-label", label); btn.title = label;
     $("meta[name=theme-color]").content = on ? "#ECEDF5" : "#121318";
@@ -103,7 +104,7 @@ const telHref = "tel:" + CONFIG.phone.replace(/[^\d+]/g, "");
 const mailLink = (subject, body) => isTouch
   ? `mailto:${CONFIG.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   : `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(CONFIG.email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-const BASE_BODY = "Ciao Cristian,\nho un'attività e vorrei un sito web.\n\nLa mia attività: \nCosa mi serve: \n\nMi puoi ricontattare a questo numero: ";
+const BASE_BODY = T("Ciao Cristian,\nho un'attività e vorrei un sito web.\n\nLa mia attività: \nCosa mi serve: \n\nMi puoi ricontattare a questo numero: ");
 
 // numero ed email scritti nei pulsanti
 document.querySelectorAll("[data-phone]").forEach((el) => { el.textContent = CONFIG.phone; });
@@ -117,7 +118,8 @@ document.querySelectorAll("[data-email]").forEach((el) => { el.textContent = CON
   const d2 = (x) => x.getDate() + "/" + (x.getMonth() + 1);
   const write = () => {
   clearTimeout(timer); timer = setTimeout(write, 60050 - Date.now() % 60000); // si riscrive appena scatta il minuto
-  const now = new Date(), d = now.getDay(), h = now.getHours();
+  // in inglese chi legge può essere in un altro fuso: vale l'ora italiana, e lo si dice
+  const now = L.en ? new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" })) : new Date(), d = now.getDay(), h = now.getHours();
   const hhmm = now.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
   let msg;
   // weekend e feste nazionali (giorno/mese) non si lavora: la risposta è promessa per il primo giorno lavorativo
@@ -125,7 +127,12 @@ document.querySelectorAll("[data-email]").forEach((el) => { el.textContent = CON
   const next = new Date(now); let days = 0;
   do { next.setDate(next.getDate() + 1); days++; } while (off(next));
   const when = days === 1 ? "domattina" : next.toLocaleDateString("it-IT", { weekday: "long" }) + " mattina";
-  if (off(now)) msg = `${d === 0 || d === 6 ? "È il weekend" : "Oggi è festa"}: ti rispondo ${when}.`;
+  if (L.en) {
+    // frasi corte: sul telefono devono stare su una riga
+    const day = days === 1 ? "tomorrow" : "on " + next.toLocaleDateString("en-GB", { weekday: "long" });
+    msg = off(now) ? `${d === 0 || d === 6 ? "It's the weekend" : "Public holiday in Italy"}: I'll reply ${day}.`
+      : `It's ${hhmm} in Italy: I'll reply ${h >= 19 ? day : "today"}.`;
+  } else if (off(now)) msg =`${d === 0 || d === 6 ? "È il weekend" : "Oggi è festa"}: ti rispondo ${when}.`;
   else if (h >= 9 && h < 19) msg = `Sono le ${hhmm}: sono al lavoro, ti rispondo oggi.`;
   else if (h >= 19) msg = `Sono le ${hhmm}: ti rispondo ${when}.`;
   else msg = `Sono le ${hhmm}: ti rispondo in mattinata.`;
@@ -174,12 +181,12 @@ const appLink = (btn, webUrl, intentPath, scheme, pkg) => {
     : webUrl;
 };
 if (waBtn) {
-  const waText = "Ciao Cristian, ho un'attività e vorrei un sito web.";
+  const waText = T("Ciao Cristian, ho un'attività e vorrei un sito web.");
   const waWeb = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(waText)}`;
   appLink(waBtn, waWeb, `send?phone=${CONFIG.whatsapp}&text=${encodeURIComponent(waText)}`, "whatsapp", "com.whatsapp");
   const hint = waBtn.querySelector(".c-hint");
-  if (hint) hint.textContent = "Scrivimi su WhatsApp";
-  waBtn.setAttribute("aria-label", "Scrivimi su WhatsApp");
+  if (hint) hint.textContent = T("Scrivimi su WhatsApp");
+  waBtn.setAttribute("aria-label", T("Scrivimi su WhatsApp"));
   waBtn.addEventListener("click", () => { playIcon(waBtn); confetti(waBtn); });
 }
 // Instagram: apre il profilo (sul telefono di solito si apre l'app)
@@ -187,14 +194,14 @@ const igBtn = $("#c-ig");
 if (igBtn) {
   appLink(igBtn, `https://www.instagram.com/${CONFIG.instagram}/`,
     `instagram.com/_u/${CONFIG.instagram}/`, "https", "com.instagram.android");
-  igBtn.setAttribute("aria-label", "Scrivimi su Instagram");
+  igBtn.setAttribute("aria-label", T("Scrivimi su Instagram"));
   igBtn.addEventListener("click", () => { playIcon(igBtn); confetti(igBtn); });
 }
 if (callBtn) {
   callBtn.href = telHref;
   const hint = callBtn.querySelector(".c-hint");
-  if (hint) hint.textContent = isTouch ? "Chiamami" : "Chiamami: copia il numero";
-  callBtn.setAttribute("aria-label", "Chiamami al " + CONFIG.phone);
+  if (hint) hint.textContent = T(isTouch ? "Chiamami" : "Chiamami: copia il numero");
+  callBtn.setAttribute("aria-label", T("Chiamami al") + " " + CONFIG.phone);
   callBtn.title = CONFIG.phone;
   callBtn.addEventListener("click", async (e) => {
     playIcon(callBtn);
@@ -202,15 +209,15 @@ if (callBtn) {
     e.preventDefault();
     try { await navigator.clipboard.writeText(CONFIG.phone); } catch (_) { /* nessun problema: il numero è comunque scritto */ }
     confetti(callBtn);
-    if (hint) hint.textContent = "Numero copiato!";
-    setTimeout(() => { if (hint) hint.textContent = "Chiamami: copia il numero"; }, 2000);
+    if (hint) hint.textContent = T("Numero copiato!");
+    setTimeout(() => { if (hint) hint.textContent = T("Chiamami: copia il numero"); }, 2000);
   });
 }
 if (mailBtn) {
-  mailBtn.href = mailLink("Richiesta sito web", BASE_BODY);
+  mailBtn.href = mailLink(T("Richiesta sito web"), BASE_BODY);
   const hint = mailBtn.querySelector(".c-hint");
-  if (hint) hint.textContent = "Scrivimi un'email";
-  mailBtn.setAttribute("aria-label", "Scrivimi a " + CONFIG.email);
+  if (hint) hint.textContent = T("Scrivimi un'email");
+  mailBtn.setAttribute("aria-label", T("Scrivimi a") + " " + CONFIG.email);
   mailBtn.title = CONFIG.email;
   if (!isTouch) { mailBtn.target = "_blank"; mailBtn.rel = "noopener"; }
   mailBtn.addEventListener("click", () => { playIcon(mailBtn); confetti(mailBtn); });
@@ -258,6 +265,8 @@ if (mailBtn) {
   try { firstVisit = !sessionStorage.getItem("cs-intro"); sessionStorage.setItem("cs-intro", "1"); } catch (_) { /* memoria bloccata: mostro il caricamento */ }
   // nell'anteprima (localhost) o con ?intro nel link si vede sempre, così Cristian può riguardarlo
   if (location.hostname === "localhost" || location.hostname === "127.0.0.1" || /[?&]intro\b/.test(location.search)) firstVisit = true;
+  // la pagina si è ricaricata per il cambio di lingua: l'ingresso si rivede solo se era ancora lì
+  if (L.arrivo) firstVisit = !!L.arrivo.gate;
   // connessione molto lenta: chi ha già aspettato più di 5 secondi vede subito la pagina, senza schermata iniziale
   if (performance.now() > 5000 &&!/[?&]intro\b/.test(location.search)) firstVisit = false;
   const intro = gsap.timeline();
@@ -274,7 +283,7 @@ if (mailBtn) {
     loader.classList.add("loader-on");
     /* INGRESSO: la scritta si forma e resta lì a respirare finché non si clicca un tasto. Il clic la fa esplodere e, se si vuole, accende la musica:
        i browser la lasciano suonare solo dopo un clic. Intanto, a schermo fermo, si preparano gli oggetti 3D e si scarica il brano */
-    const gate = $("#ld-gate"), enter = $("#ld-enter"), below = [...document.body.children].filter((el) => el !== loader && !/^(SCRIPT|NOSCRIPT)$/.test(el.tagName));
+    const gate = $("#ld-gate"), enter = $("#ld-enter"), below = [...document.body.children].filter((el) => el !== loader && el.id !== "bolle" && !/^(SCRIPT|NOSCRIPT)$/.test(el.tagName)); // il tasto della lingua funziona già qui
     let idle = null;
     const askIn = () => {
       waiting = true; gate.hidden = false; below.forEach((el) => { el.inert = true; }); // la tastiera non deve finire nella pagina nascosta
@@ -394,15 +403,7 @@ if (mailBtn) {
     lava.cool = () => warm.remove();
     setTimeout(lava.cool, 2500);
   }
-  // clic col mouse: piccolo schizzo ovunque, più ricco sui tasti. Al tocco niente
-  addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "mouse" || e.button !== 0 || root.classList.contains("on-logo") || !e.target.closest || e.target.closest("input, textarea, select, #mia-foto")) return;
-    const key = e.target.closest("a, button, summary");
-    if (!key && e.target.closest(".hero, .finale, .foot")) return; // qui il clic resta nello sfondo: cuore nella prima pagina, palline nei contatti
-    if (key) splash(e.clientX, e.clientY, 9, 8, 46, 4.5); else splash(e.clientX, e.clientY, 5, 4, 26, 3);
-  }, { passive: true });
-
-  const titleFont = document.fonts ? document.fonts.load('400 64px "Anton"') : Promise.resolve();
+  const titleFont = document.fonts ? document.fonts.load('700 64px "Zalando Sans Expanded"') : Promise.resolve();
   Promise.race([titleFont, new Promise((r) => setTimeout(r, 700))]).catch(() => {}).then(() => {
     const h1 = $("#hero-title");
     h1.setAttribute("aria-label", h1.textContent.replace(/\s+/g, " ").trim());
@@ -424,13 +425,18 @@ if (mailBtn) {
     // riga 3: le lettere spuntano una dopo l'altra
     intro.from(splits[2].chars, { scale: 0.4, opacity: 0, duration: 0.35, ease: "back.out(3)", stagger: 0.04 }, t0 + 0.55);
     // a titolo fermo "tutti" comincia a sciogliersi da un font all'altro, ogni volta con un colore (il primo è il testo vero)
+    // in inglese la parola è un'altra: i font "T ..." hanno solo le lettere di "tutti", quindi si usano quelli completi già nel sito
     if (fx) intro.add(() => {
-      const melts = fx.melt(lines[1], [
+      if (window.CrickTel) { fx.lift(h1, splits.flatMap((s) => s.chars), gsap.ticker, { wave: false }); return; } // col telefono (slimo.js) "tutti" resta fermo: il protagonista è un altro
+      const melts = fx.melt(lines[1], L.en ? [
+        ["italic 400 $ 'Instrument Serif'", [244, 238, 226]], ["800 $ 'Fraunces'", [255, 142, 96]], ["400 $ 'Anton'", [154, 166, 255]], ["400 $ 'Young Serif'", [244, 210, 128]],
+        ["400 $ 'Italiana'", [240, 178, 222]], ["700 $ 'Manrope'", [112, 214, 206]], ["800 $ 'Bricolage Grotesque'", [255, 150, 156]],
+      ].map(([font, ink]) => [T("tutti"), font, ink]) : [
         ["italic 400 $ 'Instrument Serif'", [244, 238, 226]], ["400 $ 'T Pacifico'", [255, 142, 96]], ["800 $ 'Fraunces'", [154, 166, 255]], ["700 $ 'T Pixelify Sans'", [244, 210, 128]],
         ["700 $ 'T UnifrakturCook'", [240, 178, 222]], ["400 $ 'T Shrikhand'", [112, 214, 206]], ["400 $ 'T Caveat Brush'", [255, 150, 156]], ["700 $ 'T Courier Prime'", [176, 222, 128]],
         ["400 $ 'T Limelight'", [246, 194, 158]], ["400 $ 'Young Serif'", [190, 164, 255]],
       ].map(([font, ink]) => ["tutti", font, ink]), gsap.ticker, { hold: 0.7, melt: 0.65 });
-      if (!melts) fx.cycle(lines[1], [["'Fraunces', serif", 800], ["'T Pacifico'", 400], ["'T Courier Prime'", 700], ["'T UnifrakturCook'", 700], ["'Italiana', serif", 400], ["'T Pixelify Sans'", 700],
+      if (!melts) fx.cycle(lines[1], L.en ? [["'Fraunces', serif", 800], ["'Anton'", 400], ["'Young Serif', serif", 400], ["'Italiana', serif", 400], ["'Manrope'", 700]] : [["'Fraunces', serif", 800], ["'T Pacifico'", 400], ["'T Courier Prime'", 700], ["'T UnifrakturCook'", 700], ["'Italiana', serif", 400], ["'T Pixelify Sans'", 700],
         ["'T Shrikhand'", 400], ["'T Monoton'", 400], ["'T Caveat Brush'", 400], ["'T Limelight'", 400], ["'Young Serif', serif", 400]], gsap.ticker);
       if (fx) fx.lift(h1, [...splits[0].chars, ...splits[2].chars], gsap.ticker, { wave: false });
     }, t0 + 1.5);
@@ -505,11 +511,11 @@ if (mailBtn) {
     };
     /* INVITO (solo col mouse: sul telefono coprirebbe il titolo): la prima volta che si entra, dallo slime spunta "Clicca!" e lo segue.
        A ogni clic la scritta cambia e guida fino allo scoppio; dopo non torna più per tutta la visita */
-    const SAY = { round: "Clicca!", heart: "Di nuovo?", big: "Ancora?", huge: "L'ultima?" };
-    const call = { el: null, wait: 0, on: false, done: !firstVisit || !finePointer, key: false, w: 0, h: 0 };
+    const SAY = { round: T("Clicca!"), heart: T("Di nuovo?"), big: T("Ancora?"), huge: T("L'ultima?") };
+    const call = { el: null, wait: 0, on: false, done: !firstVisit || !finePointer || !!window.CrickTel, key: false, w: 0, h: 0 };
     if (!call.done) {
       call.el = document.createElement("span"); call.el.className = "ball-tip"; call.el.setAttribute("aria-hidden", "true");
-      call.el.innerHTML = "<b>Clicca!</b>"; document.body.append(call.el);
+      call.el.innerHTML = `<b>${SAY.round}</b>`; document.body.append(call.el);
       hero.addEventListener("pointermove", (e) => { call.key = !!e.target.closest("a, button"); }, { passive: true }); // sopra a un tasto non si mette in mezzo
     }
     const callOut = (b, dt) => {
@@ -526,7 +532,7 @@ if (mailBtn) {
       call.el.style.translate = `${clamp(12, w - call.w - 12, left ? x - r * 0.5 - call.w : x + r * 0.5).toFixed(1)}px ${clamp(80, innerHeight - call.h - 12, y - r * 0.74 - call.h * 0.6).toFixed(1)}px`;
     };
     const nextMood = () => {
-      if (mood === "broken") return; // si sta ancora riformando
+      if (mood === "broken" || window.CrickTel) return; // si sta ancora riformando (col telefono niente cuore: il protagonista è lo slime)
       mood = NEXT[mood]; since = 0; call.wait = 0; // la scritta rientra e torna con le parole nuove
       if (mood === "broken") call.done = true;
       if (mood !== "broken") sizeV = -1.1; // si stringe un attimo, poi prende la forma o cresce
@@ -710,7 +716,8 @@ if (mailBtn) {
     const PAL = { "c-wa": [[40, 218, 106], [16, 142, 74]], "c-ig": [[232, 50, 140], [150, 40, 170]], "c-call": [[72, 146, 255], [22, 62, 190]], "c-mail": [[255, 255, 255], [204, 210, 232]] };
     const pals = { live: false, on: 0, show: 0, glue: 0, pair: null, wait: 6, mute: 0, W: 0, H: 0, R: 0, top: 0, box: null, list: [], at: new Float32Array(16), ax: new Float32Array(16), ca: new Float32Array(12), cb: new Float32Array(12) };
     const measurePals = () => {
-      if (!pals.live) return;
+      if (!pals.live || arena.clientWidth < 240 || arena.clientHeight < 240) return; // finestra nascosta o schiacciata: la misura non vale
+      const w0 = pals.W, h0 = pals.H;
       const line = $("#finale-line"), sub = $(".finale-sub"), a = arena.getBoundingClientRect(), l = line.getBoundingClientRect(), u = sub.getBoundingClientRect(), wide = Math.sqrt(view.clientWidth * innerHeight);
       pals.W = arena.clientWidth; pals.H = arena.clientHeight; pals.R = small ? clamp(54, 74, wide * 0.125) : clamp(84, 136, wide * 0.1);
       pals.top = small ? u.bottom - a.top + 12 : 14; // telefono: girano sotto al titolo. PC: attorno
@@ -720,6 +727,7 @@ if (mailBtn) {
       arena.style.setProperty("--d", pals.R * 2 + "px");
       pals.list.forEach((o, i) => {
         if (o.x === null) { o.x = pals.W * (i % 2 ? 0.80 : 0.20); o.y = pals.top + (pals.H - pals.top) * (i < 2 ? 0.27 : 0.75); }
+        else if (w0 && (Math.abs(pals.W - w0) > 40 || Math.abs(pals.H - h0) > 40)) { o.x *= pals.W / w0; o.y *= pals.H / h0; } // cambia la finestra: restano sparsi allo stesso modo
         o.x = clamp(pals.R, pals.W - pals.R, o.x); o.y = clamp(pals.top + pals.R, Math.max(pals.top + pals.R, pals.H - pals.R), o.y);
       });
     };
@@ -729,7 +737,7 @@ if (mailBtn) {
       // a spostarsi è un contenitore attorno al tasto: il tasto lo inclina già GSAP, e i due movimenti si sommerebbero
       pals.list.forEach((o) => { o.box = document.createElement("div"); o.box.className = "pal"; o.el.before(o.box); o.box.append(o.el); });
       btns.forEach((el, i) => { const [a, b] = PAL[el.id]; for (let j = 0; j < 3; j++) { pals.ca[i * 3 + j] = a[j] / 255; pals.cb[i * 3 + j] = b[j] / 255; } });
-      palTip.className = "pal-tip"; palTip.setAttribute("aria-hidden", "true"); palTip.textContent = finePointer ? "Si sono appiccicati: clicca per dividerli" : "Appiccicati! Tocca per dividerli";
+      palTip.className = "pal-tip"; palTip.setAttribute("aria-hidden", "true"); palTip.textContent = T(finePointer ? "Si sono appiccicati: clicca per dividerli" : "Appiccicati! Tocca per dividerli");
       $(".contact", arena).append(palTip); arena.classList.add("slimes"); pals.live = true;
       measurePals(); new ResizeObserver(measurePals).observe(arena); document.fonts.ready.then(measurePals);
       pals.list.forEach((o) => {
@@ -765,6 +773,8 @@ if (mailBtn) {
       pals.show += clamp(-s * rush.mix(1.8, 5), s * rush.mix(0.95, 3.5), 2 * arrive() - pals.show); pals.on = pals.show > 0 ? 1 : 0;
       pals.mute = Math.max(0, pals.mute - s);
       if (!small && pals.on && t > (pals.again || 0)) { pals.again = t + 1; measurePals(); } // il titolo cambia larghezza mentre arriva: una misura al secondo
+      // ogni volta che si arriva ai contatti ripartono dai quattro angoli: mai ammucchiati
+      if (!pals.on) pals.fresh = true; else if (pals.fresh || !pals.W) { pals.list.forEach((o) => { o.x = null; }); measurePals(); if (pals.list[0].x === null) return; pals.fresh = false; }
       const { W, H, R, top, box, list, pair } = pals, base = small ? 34 : 62, ready = pals.show >= 2;
       if (!pals.on) { if (pair) { if (!pair.gone) parting(false); pals.pair = null; pals.glue = 0; } list.forEach((o) => { if (o.size) { o.size = 0; o.box.style.opacity = 0; o.el.classList.remove("live"); } }); return; }
       list.forEach((o, i) => {
@@ -1073,8 +1083,9 @@ if (mailBtn) {
         if (b.follow) {
           const chase = go * (mood !== "broken" ? 1 : Math.max(1 - ramp(since / 0.5), ramp((since - POP - 1) / 2))); // mentre scoppia si ferma, poi riparte piano
           b.fx += (mouse.x - b.fx) * chase; b.fy += (mouse.y - b.fy) * chase;
-          b.r = Math.max(0.002, b.r0 * grow) * thump; b.a = loose(); // risalendo, aspetta che l'oggetto si sia sciolto
-          b.x = grow < 0.02 ? FAR : b.fx + shake; b.y = grow < 0.02 ? FAR : b.fy;
+          b.r = Math.max(0.002, b.r0 * grow * (window.CrickTel ? ramp((place - 0.15) / 0.4) : 1)) * thump; b.a = loose(); /* col telefono, nella prima pagina questa goccia non c'è: farebbe confusione con lo slime */ // risalendo, aspetta che l'oggetto si sia sciolto
+          const via = grow < 0.02 || (window.CrickTel && place < 0.2);
+          b.x = via ? FAR : b.fx + shake; b.y = via ? FAR : b.fy;
           if (born > 0) { b.x = balls[i].x / side.x; b.y = balls[i].y / side.y; b.r = 0.002; } // questa nasce da zero, gia' al suo posto
           logo(b, i); if (born > 0) b.r *= thump;
           showHand(b); callOut(b, dt);
@@ -1098,7 +1109,8 @@ if (mailBtn) {
         // dietro gli esempi si raccolgono al centro e diventano la sagoma dell'attività
         gather(b, i);
         // dietro gli esempi prende il colore dell'attività, una goccia dopo l'altra
-        const tone = slime.main ? hue(turn.near) : b.c0, dye = Math.max(shop, b.pull), e = 1 - Math.exp(-dt * (0.0045 - i * 0.0003) * rush.mix(1, 2.6));
+        const tel = window.CrickTel, inTel = tel && place < 0.4 && (i === 3 || i === 7) ? tel.k : 0; // nella prima pagina le due gocce vicine al telefono prendono il colore del sito in mostra
+        const tone = inTel ? tel.hue : slime.main ? hue(turn.near) : b.c0, dye = Math.max(shop, b.pull, inTel), e = 1 - Math.exp(-dt * (0.0045 - i * 0.0003) * rush.mix(1, 2.6));
         for (let j = 0; j < 3; j++) { b.tone[j] += (tone[j] - b.tone[j]) * e; b.c[j] = b.c0[j] + (b.tone[j] - b.c0[j]) * dye; }
       });
 
@@ -1144,12 +1156,13 @@ if (mailBtn) {
     else if (lava) lava.start(false);
   } else if (lava) lava.start(false);
 
-  // i due "Contattami" sono di slime: in alto solo il bordo, nella prima pagina pieno. Con la musica accesa pulsano a tempo
+  // i due "Contattami" diventano una goccia (tasti.js): in alto scuro, nella prima pagina chiaro. Con la musica accesa pulsano a tempo
+  if (window.CrickTasti) {
+    CrickTasti.goccia($(".nav-cta"));
+    CrickTasti.goccia($(".real .btn")); // "Visita il sito": uguale a quello in alto
+    CrickTasti.goccia($(".hero-actions .btn"), { notte: "#F4EEE2", solo: true });
+  }
   if (window.CrickSlime) {
-    const beat = () => (fx ? fx.music.level : 0);
-    const cta = $(".nav-cta"), main = $(".hero-actions .btn");
-    if (cta) CrickSlime.button(cta, gsap.ticker, { beat });
-    if (main) CrickSlime.button(main, gsap.ticker, { full: true, beat });
     if (firstVisit) CrickSlime.button($("#ld-enter"), gsap.ticker, { full: true });
   }
 
@@ -1596,7 +1609,7 @@ void main() {
     ["B&B", "400 $ 'Young Serif', serif", [196, 176, 96]],
     ["centro estetico", "italic 400 $ 'Instrument Serif', serif", [232, 150, 176]],
     ["studio foto", "400 $ 'Anton', sans-serif", [120, 196, 160]],
-  ], gsap.ticker)) forWord.parentElement.classList.add("live");
+  ].map(([word, font, ink]) => [T(word), font, ink]), gsap.ticker)) forWord.parentElement.classList.add("live");
 
   // lavoro vero: la schermata sta nella gelatina come gli esempi, col mouse si gonfia e al clic parte un'onda
   const shot = $("a.shot");
@@ -1621,7 +1634,7 @@ void main() {
   const stack = $(".stack");
   if (stack && window.CrickSlime) CrickSlime.cards(stack, { ticker: gsap.ticker });
 
-  /* ---------- 8. Titoli: le lettere salgono al loro posto una dopo l'altra, una volta sola.
+  /* ---------- 8. Titoli: le lettere salgono al loro posto una dopo l'altra, ogni volta che il titolo torna sullo schermo.
      Poi si alzano un po' quelle vicine al cursore, o al dito sul telefono ---------- */
   if (fx) (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
     document.querySelectorAll("#lavori h2, #per-chi h2, #metodo h2, #chi-sono .ciao, #domande h2, #finale-line").forEach((h) => {
@@ -1630,7 +1643,21 @@ void main() {
       sp.lines.forEach((l) => { l.style.whiteSpace = "nowrap"; }); // le righe restano quelle di partenza: allargandosi non va a capo niente
       lockLines(sp.lines);
       const play = fx.lift(h, sp.chars, gsap.ticker);
-      ScrollTrigger.create({ trigger: h, start: "top 82%", once: true, onEnter: play });
+      // "Ciao, sono Crick": l'adesivo aspetta nascosto e spunta girando mentre arrivano le ultime lettere (.attesa in style.css, "spunta" in placche.js)
+      const badge = h.matches(".ciao") ? h.parentElement.querySelector(".placca-titolo") : null;
+      if (badge) { badge.classList.add("attesa"); void badge.offsetWidth; }
+      // a ogni passaggio, scendendo o risalendo: riparte quando il titolo entra, si riprepara solo quando e' uscito del tutto (cosi' non sparisce mai sotto gli occhi)
+      let ready = true;
+      new IntersectionObserver((es) => {
+        if (!es[es.length - 1].isIntersecting || !ready) return;
+        ready = false; play();
+        if (badge) { badge.classList.remove("attesa"); badge.dispatchEvent(new Event("spunta")); }
+      }, { rootMargin: "0px 0px -18% 0px" }).observe(h);
+      new IntersectionObserver((es) => {
+        if (es[es.length - 1].isIntersecting || ready) return;
+        ready = true; play.reset();
+        if (badge) badge.classList.add("attesa");
+      }, { rootMargin: "40px 0px" }).observe(h);
     });
   });
 
@@ -1868,7 +1895,7 @@ void main() {
       if (!mouse.on && show < 0.02) { head.x = tail.x = e.clientX; head.y = tail.y = e.clientY; }
       mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true;
       const over = e.target.closest ? e.target.closest("a, button, summary, label") : null;
-      pickLink(over && over.matches(".goo-btn, .brand, .tondo") ? null : over); // i "Contattami" sono già di slime, le medaglie girano e basta
+      pickLink(over && over.matches(".goo-btn, .goccia, .brand, .bolle button, .slimo, .tel") ? null : over); // questi hanno già il loro effetto
       root.classList.add("slime");
     }, { passive: true });
     addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { squash = 1; if (link > 0.5) linkV -= 7; } }, { passive: true }); // al clic la gelatina si stringe e torna

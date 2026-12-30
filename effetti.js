@@ -7,7 +7,7 @@
    ============================================================ */
 window.CrickFx = (() => {
   "use strict";
-  const clamp = (a, b, v) => Math.min(b, Math.max(a, v));
+  const clamp = (a, b, v) => Math.min(b, Math.max(a, v)), T = window.CrickLingua ? CrickLingua.t : (s) => s; // T = testo nella lingua scelta (lingua.js)
   const place = (e, top) => { let x = 0, y = 0; for (; e && e !== top; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; };
 
   /* ---------- Lettere che si alzano ----------
@@ -61,7 +61,9 @@ window.CrickFx = (() => {
       });
       if (waving) still = false;
     });
-    return () => { if (run === -1) { measure(); run = 0; } };
+    const play = () => { if (run === -1) { measure(); run = 0; } };
+    play.reset = () => { run = -1; list.forEach((o) => { o.v = -1; paint(o); }); }; // di nuovo sotto e invisibili, pronte per il prossimo play
+    return play;
   }
 
   /* ---------- La parola cambia font ----------
@@ -127,8 +129,9 @@ window.CrickFx = (() => {
     const bars = [...btn.querySelectorAll("i")], calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const box = btn.closest(".sound"), slider = box && box.querySelector("input");
     let ctx = null, gain, loud, ear, data, loading = null, sleep = 0, raf = 0, src = null, low = 0, hit = 0;
+    const onda = [0, 1, 2, 3].map(() => ({ v: 0, lo: 1, hi: 0 }));
     const FULL = 0.55, tape = { from: 0.12, to: 0.12, at: 0, d: 1 }; // tape = velocita' del nastro: 1 = normale
-    const label = () => { const s = music.on ? "Spegni la musica" : "Accendi la musica"; btn.setAttribute("aria-label", s); btn.title = s; btn.setAttribute("aria-pressed", music.on); };
+    const label = () => { const s = T(music.on ? "Spegni la musica" : "Accendi la musica"); btn.setAttribute("aria-label", s); btn.title = s; btn.setAttribute("aria-pressed", music.on); };
     const show = (on) => { btn.classList.toggle("on", on); if (box) box.classList.toggle("on", on); }; // le barrette restano finche' il nastro non si e' fermato
     // il volume al centro e' un sottofondo; l'orecchio sente i passi in basso molto piu' di quelli in alto, per questo la curva
     const volume = () => 1.35 * Math.pow(slider ? slider.value / 100 : 0.5, 1.6);
@@ -144,13 +147,18 @@ window.CrickFx = (() => {
       src.playbackRate.value = tape.to; src.connect(gain); src.start(0);
     };
     const look = () => {
-      raf = music.on || music.level > 0.01 ? requestAnimationFrame(look) : 0;
+      raf = music.on || music.level > 0.01 || onda.some((o) => o.v > 0.004) ? requestAnimationFrame(look) : 0;
       ear.getByteFrequencyData(data);
       // il basso suona quasi sempre: conta solo quando sale di colpo, cioe' la cassa
       const now = data[1] / 255, beat = !music.on ? 0 : hit > 0 ? 1 : clamp(0, 1, (now - low - 0.015) / 0.055); low += (now - low) * 0.12; hit--;
       music.level += (beat - music.level) * (beat > music.level ? 0.5 : 0.08);
       music.bars = [2, 5, 10, 18].map((k, i) => Math.min(1, data[k] / 255 * [0.95, 1.1, 1.3, 1.6][i]));
-      if (!calm) bars.forEach((b, i) => { b.style.transform = `scaleY(${(0.18 + 0.82 * (btn.classList.contains("on") ? Math.min(1, data[[2, 5, 10, 18][i]] / 255 * [0.95, 1.1, 1.3, 1.6][i]) : 0)).toFixed(3)})`; });
+      // le onde: ogni barretta misura il suo pezzo di suono fra il minimo e il massimo di poco fa, così balla sempre a tempo. Spenta, tornano piatte
+      onda.forEach((o, i) => {
+        const x = Math.max(data[[1, 4, 9, 20][i]], data[[2, 6, 13, 30][i]]) / 255; o.lo = Math.min(x, o.lo + 0.003); o.hi = Math.max(x, o.hi - 0.003);
+        const to = music.on ? clamp(0.06, 1, (x - o.lo) / Math.max(0.14, o.hi - o.lo)) : 0; o.v += (to - o.v) * (to > o.v ? 0.55 : 0.2);
+        if (!calm && bars[i]) bars[i].style.transform = `scaleY(${(0.18 + 0.82 * o.v).toFixed(3)})`;
+      });
     };
     const fade = (v, time) => { const n = ctx.currentTime; gain.gain.cancelScheduledValues(n); gain.gain.setValueAtTime(gain.gain.value, n); gain.gain.linearRampToValueAtTime(v, n + time); };
     // il nastro: porta la velocita' (e quindi l'altezza del suono) da dove si trova a "to" in d secondi
@@ -192,10 +200,28 @@ window.CrickFx = (() => {
       if (!ctx || !music.on) return;
       drip(260, 980, 0, 0.16, 0.22);
     };
+    // trombetta: a fine partita: "ta-taa", oppure "ta-ta-ta-taaa" se si vince. Solo a musica accesa
+    music.tromba = (vinto) => {
+      if (!ctx || !music.on) return;
+      // lo scoppio: un tonfo morbido, un soffio e i coriandoli che scoppiettano
+      const ora = ctx.currentTime, rum = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate), dati = rum.getChannelData(0); for (let i = 0; i < dati.length; i++) dati[i] = Math.random() * 2 - 1;
+      const soffio = (at, d, tipo, hz, vol) => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), n = ora + at; s.buffer = rum; f.type = tipo; f.frequency.setValueAtTime(hz, n); f.frequency.exponentialRampToValueAtTime(hz * 0.35, n + d); g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(vol, n + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, n + d); s.connect(f); f.connect(g); g.connect(loud); s.start(n, Math.random() * 0.1); s.stop(n + d + 0.02); };
+      const nota = (at, d, h0, h1, vol) => { const o = ctx.createOscillator(), g = ctx.createGain(), n = ora + at; o.frequency.setValueAtTime(h0, n); o.frequency.exponentialRampToValueAtTime(h1, n + d); g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(vol, n + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, n + d); o.connect(g); g.connect(loud); o.start(n); o.stop(n + d + 0.02); };
+      nota(0.1, 0.22, 210, 60, 0.4); soffio(0.1, 0.32, "lowpass", 3600, 0.24); [0.4, 0.66, 0.98].forEach((t) => soffio(t, 0.12, "bandpass", 2600, 0.12)); for (let i = 0; i < 14; i++) soffio(0.16 + Math.random() * 1.1, 0.025, "highpass", 5200, 0.05 + Math.random() * 0.06);
+      if (vinto) [1568, 2093, 2637, 3136].forEach((h, i) => nota(1.05 + i * 0.07, 0.5, h, h, 0.045)); // luccichio finale
+      (vinto ? [[392, 0.4, 0.09], [523, 0.53, 0.09], [659, 0.66, 0.2], [784, 0.98, 0.6], [523, 0.98, 0.6], [659, 0.98, 0.6]] : [[392, 0.4, 0.16], [523, 0.66, 0.4]]).forEach(([hz, at, d]) => {
+        const n = ctx.currentTime + at, g = ctx.createGain(), lp = ctx.createBiquadFilter(), vib = ctx.createOscillator(), vg = ctx.createGain(); lp.type = "lowpass"; lp.Q.value = 1.2;
+        lp.frequency.setValueAtTime(hz * 1.5, n); lp.frequency.linearRampToValueAtTime(hz * 5.5, n + 0.05); lp.frequency.exponentialRampToValueAtTime(hz * 2.4, n + d);
+        g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.13, n + 0.025); g.gain.setValueAtTime(0.13, n + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, n + d + 0.07);
+        vib.frequency.value = 6; vg.gain.setValueAtTime(0, n); vg.gain.linearRampToValueAtTime(hz * 0.012, n + d); vib.connect(vg); vib.start(n); vib.stop(n + d + 0.1);
+        [1, 1.006].forEach((k) => { const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(hz * k * 0.96, n); o.frequency.exponentialRampToValueAtTime(hz * k, n + 0.03); vg.connect(o.frequency); o.connect(lp); o.start(n); o.stop(n + d + 0.1); });
+        lp.connect(g); g.connect(loud);
+      });
+    };
     music.play = () => { if (!music.on) set(true); }; // va chiamata dentro a un clic, se no il browser la blocca
     btn.addEventListener("click", () => set(!music.on));
     if (slider) {
-      const paint = () => { slider.style.setProperty("--v", slider.value + "%"); slider.setAttribute("aria-valuetext", slider.value + " per cento"); };
+      const paint = () => { slider.style.setProperty("--v", slider.value + "%"); slider.setAttribute("aria-valuetext", slider.value + " " + T("per cento")); };
       slider.addEventListener("input", () => { paint(); if (loud) loud.gain.setTargetAtTime(volume(), ctx.currentTime, 0.04); });
       paint();
     }
@@ -208,7 +234,7 @@ window.CrickFx = (() => {
   if (btn) musicButton(btn);
   // colpo di luce su musica e giorno/notte: ogni tasto smette al suo primo clic, per tutta la visita.
   // Ricaricando la pagina riparte (cosi' si puo' rivedere in anteprima)
-  const nav = performance.getEntriesByType("navigation")[0], again = !!nav && nav.type === "reload";
+  const nav = performance.getEntriesByType("navigation")[0], again = !!nav && nav.type === "reload" && !(window.CrickLingua && CrickLingua.arrivo); // cambiando lingua la pagina si ricarica, ma la visita e' la stessa
   [btn, document.getElementById("tema")].forEach((b) => {
     if (!b) return;
     const key = "crick-visto-" + b.id, met = () => b.classList.add("met");

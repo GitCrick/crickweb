@@ -14,11 +14,13 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#121318">
   <script>try { if (localStorage.getItem("crick-tema") === "giorno") { document.documentElement.classList.add("day"); document.querySelector("meta[name=theme-color]").content = "#ECEDF5"; } } catch (_) {}</script>
+  <script>try { if (localStorage.getItem("crick-lingua") === "en") { document.documentElement.lang = "en"; document.title = "Privacy | Crick, custom websites"; } } catch (_) {}</script>
   <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="fonts.css?v=36">
   <style>
     :root { --ink: #121318; --cream: #F4EEE2; --muted: #A9ABB3; --line: rgba(244, 238, 226, .14); --warm: #E8916B; --text: #D6D2CA; }
     html.day { color-scheme: light; --ink: #ECEDF5; --cream: #17181F; --muted: #4B4E5D; --line: rgba(23, 24, 31, .16); --warm: #B4431B; --text: #2B2D38; }
+    html:not([lang=en]) .wrap.en, html[lang=en] .wrap:not(.en) { display: none; }
     * { box-sizing: border-box; }
     body {
       margin: 0; background: var(--ink); color: var(--cream);
@@ -87,7 +89,7 @@
     <h2>Cookie</h2>
     <p>Il sito <strong>non usa cookie</strong> di profilazione, di statistica o di pubblicità, quindi non ti chiede il consenso.</p>
     <p>Usa solo una piccola memoria del browser (si chiama <em>sessionStorage</em>) per ricordare che hai già visto l'animazione iniziale e non fartela rivedere. Non contiene dati personali e si cancella da sola quando chiudi la scheda.</p>
-    <p>Se usi il tasto giorno/notte, il browser ricorda anche questa scelta (in <em>localStorage</em>), così alla prossima visita ritrovi il sito come lo hai lasciato. Resta solo sul tuo dispositivo e puoi cancellarla dalle impostazioni del browser.</p>
+    <p>Se usi il tasto giorno/notte o quello della lingua, o se finisci un gioco nel telefono, il browser lo ricorda (in <em>localStorage</em>), così alla prossima visita ritrovi il sito come lo hai lasciato. Resta solo sul tuo dispositivo e puoi cancellarla dalle impostazioni del browser.</p>
 
     <h2>I tuoi diritti</h2>
     <p>Puoi chiedermi in qualsiasi momento di:</p>
@@ -100,7 +102,68 @@
     </ul>
     <p>Basta scrivermi a <a href="mailto:casaretticristian@gmail.com">casaretticristian@gmail.com</a>: ti rispondo entro 30 giorni. Se pensi che io abbia usato male i tuoi dati, puoi fare reclamo al <a href="https://www.garanteprivacy.it" rel="noopener">Garante per la protezione dei dati personali</a>.</p>
 
-    <p class="updated">Ultimo aggiornamento: 23 dicembre 2026.</p>
+    <p class="updated">Ultimo aggiornamento: 29 dicembre 2026.</p>
+  </main>
+
+  <!-- la stessa pagina in inglese: si vede se il visitatore ha scelto l'inglese. Se cambi l'italiano aggiorna anche qui -->
+  <main class="wrap en">
+    <a class="back" href="index.html">Back to the site</a>
+
+    <h1>Privacy</h1>
+    <p class="lead">In short: I only keep the details you send me when you call or write, I only use them to reply to you, and I never pass them on for advertising.</p>
+
+    <h2>Who is responsible for your data</h2>
+    <p>The data controller is <strong>Cristian Casaretti</strong>, web designer (Crick).<br>
+      Email: <a href="mailto:casaretticristian@gmail.com">casaretticristian@gmail.com</a><br>
+      Phone: <a href="tel:+393383547763">+39 338 354 7763</a></p>
+
+    <h2>What data I collect</h2>
+    <ul>
+      <li><strong>What you send me</strong>, if you write (by email, WhatsApp or Instagram) or call: your name, email address, phone number, the name of your business and information about it, and whatever else you choose to tell me.</li>
+      <li><strong>Technical browsing data</strong>: the service that hosts the site (GitHub Pages) automatically records data such as your IP address, browser type and time of visit. This is needed to run the site and protect it from attacks.</li>
+    </ul>
+    <p>The site has no forms to fill in, collects no statistics and uses no advertising or profiling tools.</p>
+
+    <h2>Why I use it</h2>
+    <ul>
+      <li>To <strong>reply</strong> to your request and prepare a quote: this is a request you make before a possible contract (Art. 6(1)(b) GDPR).</li>
+      <li>If you become a client, to <strong>build your website</strong> and to meet legal obligations, such as tax requirements (Art. 6(1)(b) and 6(1)(c)).</li>
+      <li>Technical data is used to keep the site <strong>secure</strong>: this is my legitimate interest (Art. 6(1)(f)).</li>
+    </ul>
+
+    <h2>How long I keep it</h2>
+    <ul>
+      <li>If you don't become a client: for no more than <strong>12 months</strong> after we were last in touch, then I delete it.</li>
+      <li>If you do become a client: for the whole project, and then for as long as the law requires tax records to be kept (usually 10 years).</li>
+      <li>Technical browsing data: for the period set by GitHub, which keeps it for security reasons.</li>
+    </ul>
+
+    <h2>Who can see it</h2>
+    <p>Only me. To do my work I use a few external services that process data on my behalf:</p>
+    <ul>
+      <li><strong>Google</strong> (Gmail), to receive and send email;</li>
+      <li><strong>WhatsApp</strong> and <strong>Instagram</strong> (Meta), if you choose to message me there;</li>
+      <li><strong>GitHub</strong> (GitHub Pages), which hosts the site.</li>
+    </ul>
+    <p>These services may also store data outside the European Union (in the United States, for example), with the safeguards required by the GDPR, such as the EU-US Data Privacy Framework or standard contractual clauses. I don't sell or give your data to anyone.</p>
+
+    <h2>Cookies</h2>
+    <p>The site <strong>uses no cookies</strong> for profiling, statistics or advertising, so it doesn't ask for your consent.</p>
+    <p>It only uses a small amount of browser memory (called <em>sessionStorage</em>) to remember that you have already seen the opening animation, so you don't have to watch it again. It contains no personal data and is cleared automatically when you close the tab.</p>
+    <p>If you use the day/night button or the language button, or finish a game on the phone, your browser remembers it (in <em>localStorage</em>), so the site looks the way you left it on your next visit. They stay on your device only, and you can delete them in your browser settings.</p>
+
+    <h2>Your rights</h2>
+    <p>You can ask me at any time to:</p>
+    <ul>
+      <li>tell you what data I hold about you and give you a copy;</li>
+      <li>correct or update it;</li>
+      <li>delete it;</li>
+      <li>restrict its use, or stop using it if you object;</li>
+      <li>give it to you in a format you can take elsewhere.</li>
+    </ul>
+    <p>Just write to <a href="mailto:casaretticristian@gmail.com">casaretticristian@gmail.com</a>: I'll reply within 30 days. If you think I have misused your data, you can lodge a complaint with the <a href="https://www.garanteprivacy.it" rel="noopener">Italian Data Protection Authority</a>.</p>
+
+    <p class="updated">Last updated: 29 December 2026.</p>
   </main>
 </body>
 </html>

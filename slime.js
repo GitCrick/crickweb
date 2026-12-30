@@ -289,7 +289,6 @@ void main() {
       q3 = q3 * (.50 + .55 * l) + q3 * .45 * pow(max(1. - m3.z, 0.), 1.6) + pow(s + 1e-4, 9.) * .12 + mix(ca, vec3(1.), .25) * .30 * lamp * exp(-1.6 * dot(o, o));
       q3 += clamp((s - .975) / .02, 0., 1.) * .5;
       float px = 1.1 / unit;
-      done *= 1. - .22 * exp(-max(D, 0.) * 40.) * day;
       done = mix(done, q3, smoothstep(px, -px, D));
     }
   }` : ""}

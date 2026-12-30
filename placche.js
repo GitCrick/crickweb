@@ -7,7 +7,7 @@
    I disegni di partenza e le altre proposte sono in prove/logo-crick */
 (() => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches, RANGE = 0.24;
-  const KIND = { goccia: { mat: 0, ink: [0.957, 0.933, 0.886] }, adesivo: { mat: 1, ink: [0.071, 0.075, 0.094] }, medaglia: { mat: 2, tone: 1 }, musica: { mat: 3, tone: 1 }, tema: { mat: 4, tone: 1 } }; // tone = segno bianco di notte, nero di giorno
+  const KIND = { goccia: { mat: 0, ink: [0.957, 0.933, 0.886] }, adesivo: { mat: 1, ink: [0.071, 0.075, 0.094] }, medaglia: { mat: 2, tone: 1 }, musica: { mat: 3, tone: 1 }, tema: { mat: 4, tone: 1 }, lingua: { mat: 5, tone: 1 } }; // tone = segno bianco di notte, nero di giorno
   const VS = "#version 300 es\nin vec2 p; out vec2 q; void main(){ q=p; gl_Position=vec4(p,0.,1.); }";
   const FS = `#version 300 es
 precision highp float; in vec2 q; out vec4 o; uniform sampler2D art; uniform vec2 ang; uniform int mat, aa; uniform vec3 ink; uniform float px; uniform vec4 bars; uniform float mix2;
@@ -19,8 +19,8 @@ float one(vec3 p){ vec3 s=tex(p.xy); if(mat==3) s.z=waves(p.xy); float a=slab(s.
 // mix2: di taglio la placca diventa per un attimo uguale vista dai due lati, cosi il giro del titolo ricomincia senza scatti
 float map(vec3 p){ float d=one(p); if(mix2>0.){ vec3 k=kind; d=mix(d,one(vec3(-p.x,p.y,-p.z)),mix2); kind=mix(k,kind,mix2); } return d; }
 mat3 turn(vec2 a){ float c=cos(a.x),s=sin(a.x),d=cos(a.y),e=sin(a.y); return mat3(c,0,-s, 0,1,0, s,0,c)*mat3(1,0,0, 0,d,e, 0,-e,d); }
-vec3 ramp(vec2 p,bool back){ if(mat==4&&back) p.y=-p.y; float t=length(p-vec2(-.38,.5))/1.56; vec3 a=vec3(.965,.76,.62),b=vec3(.85,.396,.23),c=vec3(.357,.408,.79);
-  if(mat==3){ a=vec3(.94,.78,.87); b=vec3(.56,.50,.86); c=vec3(.26,.30,.70); } if(mat==4&&!back){ a=vec3(.99,.82,.52); b=vec3(.92,.55,.24); c=vec3(.74,.28,.30); } if(mat==4&&back){ a=vec3(.74,.78,1.); b=vec3(.42,.48,.86); c=vec3(.22,.25,.58); }
+vec3 ramp(vec2 p,bool back){ if(mat>=4&&back) p.y=-p.y; float t=length(p-vec2(-.38,.5))/1.56; vec3 a=vec3(.965,.76,.62),b=vec3(.85,.396,.23),c=vec3(.357,.408,.79);
+  if(mat==3){ a=vec3(.94,.78,.87); b=vec3(.56,.50,.86); c=vec3(.26,.30,.70); } if(mat==4&&!back){ a=vec3(.99,.82,.52); b=vec3(.92,.55,.24); c=vec3(.74,.28,.30); } if(mat==4&&back){ a=vec3(.74,.78,1.); b=vec3(.42,.48,.86); c=vec3(.22,.25,.58); } if(mat==5){ a=vec3(.74,.93,.88); b=vec3(.30,.64,.66); c=vec3(.16,.30,.56); }
   return t<.42?mix(a,b,t/.42):mix(b,c,min(1.,(t-.42)/.58)); }
 vec3 sky(vec3 d){ float u=d.y*.5+.5; vec3 c=mix(vec3(.10,.10,.16),vec3(.80,.80,.95),smoothstep(.1,1.,u)); c+=vec3(1.,.93,.82)*1.5*smoothstep(.55,.95,dot(d,normalize(vec3(-.5,.75,.55)))); c+=vec3(.45,.5,1.)*.7*smoothstep(.6,1.,dot(d,normalize(vec3(.9,-.2,.3)))); return c; }
 vec4 shot(vec2 s){ mat3 m=turn(ang); vec3 ro=vec3(0,0,5.2)*m, rd=normalize(vec3(s*1.12,-5.2))*m; float b=dot(ro,rd), h=b*b-dot(ro,ro)+1.2; if(h<0.) return vec4(0); float t=-b-sqrt(h), end=-b+sqrt(h), d=1.; vec3 p;
@@ -71,7 +71,7 @@ void main(){ vec4 a=vec4(0); for(int i=0;i<aa;i++) a+=shot(q+px*(aa==2?vec2(i,i)
     } };
   };
 
-  const root = document.documentElement, isDay = () => (root.classList.contains("day") ? 1 : 0), isOn = (o) => (o.btn.classList.contains("on") ? 1 : 0);
+  const root = document.documentElement, isDay = () => (root.classList.contains("day") ? 1 : 0), isEn = () => (root.dataset.lingua === "en" ? 1 : 0), isOn = (o) => (o.btn.classList.contains("on") ? 1 : 0);
   const list = [...document.querySelectorAll(".placca")].map((el) => ({ el, kind: el.dataset.placca, btn: el.closest("button"), seen: false, view: null, asked: false, turn: el.dataset.giro ? 0 : -0.5, push: 0 }));
   // il segno segue il sole: bianco di notte, nero di giorno. Il colore passa piano dall'uno all'altro (tone: 0 notte, 1 giorno)
   const NIGHT = [0.957, 0.933, 0.886], DAY = [0.071, 0.075, 0.094];
@@ -99,21 +99,23 @@ void main(){ vec4 a=vec4(0); for(int i=0;i<aa;i++) a+=shot(q+px*(aa==2?vec2(i,i)
       else o.turn += s * (0.95 + o.push);
       o.view.draw(o.turn - 0.29 * Math.sin(2 * o.turn) - o.lean * Math.sin(o.turn));
     },
-    // moneta: al cambio di tema fa un giro e mezzo in aria e ricade sull'altra faccia. Da ferma dondola appena
-    tema(o, s) {
-      const day = isDay(); if (o.pitch === undefined) { o.pitch = day * Math.PI; o.face = day; }
-      if (o.face !== day) { o.face = day; o.from = o.pitch; let n = Math.ceil(o.pitch / Math.PI - 0.01) + 2; if (n % 2 !== day) n++; o.to = n * Math.PI; o.fly = 0; }
-      if (o.fly !== undefined) {
-        o.fly = Math.min(1, o.fly + s / 1.15); const k = o.fly, up = Math.sin(Math.PI * Math.pow(k, 0.8));
-        o.pitch = o.from + (o.to - o.from) * (1 - Math.pow(1 - k, 2.6)); o.el.style.transform = `translateY(${(-7 * up).toFixed(2)}px) scale(${(1 + 0.22 * up).toFixed(3)})`;
-        if (k === 1) { o.pitch = day * Math.PI; o.fly = undefined; o.el.style.transform = ""; }
-      }
-      o.turn += s * (0.9 + o.push); o.view.draw(0.3 * Math.sin(o.turn), o.pitch);
-    },
+    // moneta: al cambio di tema (o di lingua) fa un giro e mezzo in aria e ricade sull'altra faccia. Da ferma dondola appena
+    tema: (o, s) => coin(o, s, isDay()),
+    lingua: (o, s) => coin(o, s, isEn()), // davanti EN, dietro IT: mostra la lingua a cui si passa
+  };
+  const coin = (o, s, day) => {
+    if (o.pitch === undefined) { o.pitch = day * Math.PI; o.face = day; }
+    if (o.face !== day) { o.face = day; o.from = o.pitch; let n = Math.ceil(o.pitch / Math.PI - 0.01) + 2; if (n % 2 !== day) n++; o.to = n * Math.PI; o.fly = 0; }
+    if (o.fly !== undefined) {
+      o.fly = Math.min(1, o.fly + s / 1.15); const k = o.fly, up = Math.sin(Math.PI * Math.pow(k, 0.8));
+      o.pitch = o.from + (o.to - o.from) * (1 - Math.pow(1 - k, 2.6)); o.el.style.transform = `translateY(${(-7 * up).toFixed(2)}px) scale(${(1 + 0.22 * up).toFixed(3)})`;
+      if (k === 1) { o.pitch = day * Math.PI; o.fly = undefined; o.el.style.transform = ""; }
+    }
+    o.turn += s * (0.9 + o.push); o.view.draw((o.kind === "lingua" ? 0.24 : 0.3) * Math.sin(o.turn), o.pitch);
   };
   const rest = (o) => { // con "meno animazioni" stanno ferme sulla faccia giusta
     o.tone = isDay(); paint(o); if (o.kind === "musica") o.view.bars = [0.35, 0.8, 0.55, 0.3];
-    o.view.draw(o.kind === "musica" ? (isOn(o) ? Math.PI : 0) : o.kind === "tema" ? 0 : 0.3, o.kind === "tema" ? isDay() * Math.PI : 0);
+    o.view.draw(o.kind === "musica" ? (isOn(o) ? Math.PI : 0) : o.kind === "tema" || o.kind === "lingua" ? 0 : 0.3, o.kind === "tema" ? isDay() * Math.PI : o.kind === "lingua" ? isEn() * Math.PI : 0);
   };
   let last = 0, on = false;
   const frame = (t) => {
@@ -126,7 +128,7 @@ void main(){ vec4 a=vec4(0); for(int i=0;i<aa;i++) a+=shot(q+px*(aa==2?vec2(i,i)
     if (busy) requestAnimationFrame(frame); else on = false;
   };
   const wake = () => { if (still) { list.forEach((o) => { if (o.view) rest(o); }); return; } if (!on) { on = true; last = performance.now(); requestAnimationFrame(frame); } };
-  const look = new MutationObserver(wake); look.observe(root, { attributes: true, attributeFilter: ["class"] });
+  const look = new MutationObserver(wake); look.observe(root, { attributes: true, attributeFilter: ["class", "data-lingua"] });
   if (still) list.forEach((o) => { if (o.btn) look.observe(o.btn, { attributes: true, attributeFilter: ["class"] }); });
   const io = new IntersectionObserver((es) => es.forEach((e) => {
     const o = list.find((q) => q.el === e.target); o.seen = e.isIntersecting; if (!o.seen) return;
@@ -139,6 +141,7 @@ void main(){ vec4 a=vec4(0); for(int i=0;i<aa;i++) a+=shot(q+px*(aa==2?vec2(i,i)
   }), { rootMargin: "250px 0px" });
   const start = () => list.forEach((o) => {
     io.observe(o.el);
+    o.el.addEventListener("spunta", () => { o.push = 13; }); // entrata in scena (script.js, titoli): arriva girando forte e rallenta da sola
     (o.el.closest("a, .shot, button, h2") || o.el).addEventListener("pointerenter", () => { o.push = o.btn ? 5 : 7; }); // col mouse sopra (o al tocco) prende la rincorsa
   });
   if (document.readyState === "complete") start(); else addEventListener("load", start);
