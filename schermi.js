@@ -1,4 +1,4 @@
-/* SCHERMI del telefono nella prima pagina, disegnati qui. Scarico: la batteria e lo slime che ci entra. Acceso: solo il rompicapo, anche quando il telefono gira.
+/* SCHERMI del telefono nella prima pagina, disegnati qui. Scarico: la batteria vuota. Acceso: solo il rompicapo, anche quando il telefono gira.
    Schermi.disegna(g, { on, liv, via, t, ora })  on = acceso, liv = 0..1 liquido che sale, via = 0..1 liquido che esce dall'alto, t = secondi da quando si vede */
 window.Schermi = (() => {
   const W = 520, H = 1122, TAU = Math.PI * 2, en = document.documentElement.lang === "en", T = (it, uk) => (en ? uk : it);
@@ -12,7 +12,7 @@ window.Schermi = (() => {
 
   /* rompicapo "non sono un robot": una spunta, poi una foto da rifare (9 pezzi, quello al centro è già a posto), poi l'invito a scorrere.
      Idea del catalogo (kit/rompicapo). I pezzi arrivano tre alla volta, grandi: si gioca col pollice su uno schermo largo quattro dita.
-     Ogni volta che lo slime rientra c'è una foto nuova, in giro. stato: 0 spunta, 1 controllo, 2 pezzi, 3 completato, 4 "ora puoi scrollare". Le misure sono quelle dello schermo, 520 x 1122 */
+     Ogni volta che il telefono si accende c'è una foto nuova, in giro. stato: 0 spunta, 1 controllo, 2 pezzi, 3 completato, 4 "ora puoi scrollare". Le misure sono quelle dello schermo, 520 x 1122 */
   // foto da Unsplash (licenza gratuita). c, c2 = colore del telefono con quella foto
   const FOTO = [["cane", [255, 128, 70], [240, 96, 116]], ["gatto", [60, 176, 128], [38, 124, 104]], ["tartaruga", [64, 134, 230], [54, 78, 190]], ["carlino", [250, 176, 38], [244, 120, 46]]].map(([n, c, c2]) => ({ c, c2, src: `img/gioco/${n}.webp`, im: null }));
   const gioco = (() => {
@@ -106,7 +106,11 @@ window.Schermi = (() => {
   })();
 
   const caldo = (g, x0, y0, x1, y1) => { const c = g.createLinearGradient(x0, y0, x1, y1); c.addColorStop(0, "#FF9152"); c.addColorStop(0.5, "#EE9BD8"); c.addColorStop(1, "#5F7BFF"); return c; };
-  const alto = (g, ink) => { testo(g, "9:41", 52, 49, `700 23px ${Z}`, ink); g.fillStyle = ink; [0, 1, 2, 3].forEach((i) => g.fillRect(400 + i * 7, 44 - i * 4, 5, 5 + i * 4)); g.beginPath(); g.roundRect(434, 32, 34, 17, 5.5); g.fill(); g.beginPath(); g.roundRect(470, 37, 3, 7, 1.5); g.fill(); }; // orario e batteria piccoli, verso gli angoli
+  // orario, segnale e batteria piccoli, verso gli angoli. In carica la batteria resta della sua misura: il verde sale piano da sinistra, al 100% torna del colore delle altre icone
+  const pila = { v: 1, k: 0 }, alto = (g, ink) => {
+    testo(g, "9:41", 52, 49, `700 23px ${Z}`, ink); g.fillStyle = ink; [0, 1, 2, 3].forEach((i) => g.fillRect(400 + i * 7, 44 - i * 4, 5, 5 + i * 4)); g.beginPath(); g.roundRect(470, 37, 3, 7, 1.5); g.fill();
+    g.save(); g.beginPath(); g.roundRect(434, 32, 34, 17, 5.5); g.clip(); g.globalAlpha = mix(1, 0.38, pila.k); g.fillRect(434, 32, 34, 17); if (pila.k > 0) { g.globalAlpha = pila.k; g.fillStyle = "#30D158"; g.fillRect(434, 32, 34 * pila.v, 17); } g.restore();
+  };
   const isola = (g) => pill(g, 192, 18, 136, 42, "#000", 21);
   /* ---------- IL TELEFONO: blocco con codice, schermata con i giochi, giochi, "ora puoi scrollare" ----------
      Il codice è nascosto nel titolo della pagina (slimo.js cambia quattro lettere in numeri). Il primo gioco vinto apre il sito.
@@ -206,7 +210,7 @@ window.Schermi = (() => {
     };
     return o;
   })();
-  /* scarico: lo slime sale dal buco, entra nella batteria e la riempie per un attimo, poi torna rossa. Dice cosa fare senza spiegare */
+  /* scarico: la batteria si riempie per un attimo, poi torna rossa. Le frecce e il fascio di luce indicano il buco: dice cosa fare senza spiegare */
   let chiama = -9;
   let raggio; const fascio = () => { // il fascio si disegna una volta sola, punto per punto: bordi sfumati e una grana leggera, così niente strisce
     if (raggio) return raggio; const w = W, h = H - 640; raggio = document.createElement("canvas"); raggio.width = w; raggio.height = h; const c = raggio.getContext("2d"), d = c.createImageData(w, h), li = (k) => k * k * (3 - 2 * k);
@@ -220,15 +224,11 @@ window.Schermi = (() => {
     const am = lim(1 - (t - chiama) / 2.2), lu = va * Math.min(1, 0.62 + 0.14 * Math.sin(t * 2.2) + am * (0.2 + 0.35 * Math.sin(t * 12))), LUC = "255,226,200"; if (lu > 0.01) {
       g.globalAlpha = lu; g.drawImage(fascio(), 0, 640, W, H - 640); g.globalAlpha = 1;
       g.save(); g.translate(W / 2, H - 6); g.scale(1, 0.42); const p = g.createRadialGradient(0, 0, 0, 0, 0, 235); p.addColorStop(0, `rgba(255,244,232,${0.95 * lu})`); p.addColorStop(0.35, `rgba(${LUC},${0.5 * lu})`); p.addColorStop(1, `rgba(${LUC},0)`); g.fillStyle = p; g.beginPath(); g.arc(0, 0, 235, 0, TAU); g.fill(); g.restore(); }
-    const sale = dorme(lim((q - 0.06) / 0.34)), dentro = lim((q - 0.37) / 0.07), pieno = carica > 0 ? lim(carica) : esce((q - 0.40) / 0.16) * (1 - dorme(lim((q - 0.70) / 0.16)));
-    if (carica <= 0 && dentro < 1 && q > 0.05) { // la goccia: si allunga mentre corre, e lascia due gocce più piccole
-      const gy = (k) => mix(H + 90, y + h - 6, k); g.fillStyle = caldo(g, 200, 0, 330, 60); g.save(); g.beginPath(); g.rect(0, y + h - 3, W, H); g.clip();
-      [[0, 29], [0.09, 15], [0.16, 8]].forEach(([d, r]) => { const k = dorme(lim((q - 0.06 - d * 0.34) / 0.34)), al = 1 + Math.sin(k * Math.PI) * 0.4; g.save(); g.translate(W / 2 + Math.sin(k * 7 + d * 30) * 9, gy(k)); g.scale(1 / Math.sqrt(al), al); g.fillStyle = caldo(g, -r, -r, r, r); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore(); }); g.restore();
-    }
+    const dentro = lim((q - 0.37) / 0.07), pieno = carica > 0 ? lim(carica) : esce((q - 0.40) / 0.16) * (1 - dorme(lim((q - 0.70) / 0.16)));
     const bat = 1 + Math.sin(dentro * Math.PI) * 0.06; g.save(); g.translate(W / 2, y + h / 2); g.scale(bat, bat); g.translate(-W / 2, -y - h / 2);
     g.strokeStyle = "#F2F2F6"; g.lineWidth = 5; g.beginPath(); g.roundRect(x, y, l, h, 22); g.stroke(); pill(g, x + l + 9, y + 25, 7, 26, "#F2F2F6", 3.5);
     const w = mix(14, l - 22, pieno); if (pieno < 0.12) g.globalAlpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 5)); pill(g, x + 11, y + 11, w, h - 22, pieno < 0.12 ? "#FF453A" : caldo(g, x, y, x + l, y + h), Math.min(13, w / 2)); g.globalAlpha = 1; g.restore();
-    g.globalAlpha = va; testo(g, T("Batteria scarica", "Low battery"), W / 2, 424, `700 ${largo(g, T("Batteria scarica", "Low battery"), 410, 700, Z, 40)}px ${Z}`, "#F2F2F6", "center"); testo(g, T("Inserisci lo slime", "Insert the slime"), W / 2, 478, `500 33px ${M}`, "#A3A6B2", "center");
+    g.globalAlpha = va; testo(g, T("Batteria scarica", "Low battery"), W / 2, 424, `700 ${largo(g, T("Batteria scarica", "Low battery"), 410, 700, Z, 40)}px ${Z}`, "#F2F2F6", "center"); testo(g, T("Attacca il cavo", "Plug in the cable"), W / 2, 478, `500 33px ${M}`, "#A3A6B2", "center");
     for (let i = 0; i < 3; i++) { const e = Math.max(0, Math.sin(t * 3.2 + i * 0.9)); g.globalAlpha = va * (0.18 + 0.7 * e); g.strokeStyle = "#fff"; g.lineWidth = 5; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(W / 2 - 16, 972 + i * 26); g.lineTo(W / 2, 958 + i * 26); g.lineTo(W / 2 + 16, 972 + i * 26); g.stroke(); } // le frecce partono dal buco in basso
     g.globalAlpha = 1;
   };
@@ -256,7 +256,7 @@ window.Schermi = (() => {
     const o = B * 0.84, ow = 58; testo(g, T("ora", "now"), fine, y + PD + B * 0.9, `500 ${o}px ${M}`, "#6A6E7C", "right"); testo(g, nv.d[0], tx, y + PD + B * 0.92, `700 ${largo(g, nv.d[0], fine - ow - tx, 700, M, B)}px ${M}`, "#14151B"); testo(g, nv.d[1], tx, y + PD + B * 2.12, `500 ${largo(g, nv.d[1], fine - tx, 500, M, B)}px ${M}`, "#23252E");
   };
   let ultima = 0;
-  return { W, H, NH, vista, puzzle: gioco, chiama() { chiama = ultima; }, gioco: os, avviso: nv, lastra: ntela, avvisa(d) { nv.k0 = nv.k; nv.da = ultima; nv.su = !!d; if (d) { nv.d = d; nv.giu = d[4] === "giu"; } }, largo(px) { nv.corpo = lim((11.4 / px) * W, 25, 40); }, muove: () => ultima - nv.da < 0.7 || !!nv.presa || nv.dy !== 0 || os.vivace, disegna(g, s) {
+  return { W, H, NH, vista, puzzle: gioco, chiama() { chiama = ultima; }, gioco: os, avviso: nv, lastra: ntela, avvisa(d) { nv.k0 = nv.k; nv.da = ultima; nv.su = !!d; if (d) { nv.d = d; nv.giu = d[4] === "giu"; } }, batteria(v, k) { pila.v = v; pila.k = k; }, largo(px) { nv.corpo = lim((11.4 / px) * W, 25, 40); }, muove: () => ultima - nv.da < 0.7 || !!nv.presa || nv.dy !== 0 || os.vivace, disegna(g, s) {
     ultima = s.ora;
     g.setTransform(1, 0, 0, 1, 0, 0);
     if (!s.on || s.via <= 0) morto(g, s.ora, s.on ? s.liv * 1.5 : 0);

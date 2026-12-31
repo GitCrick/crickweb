@@ -98,8 +98,8 @@
   const root = document.documentElement, flow = document.querySelector(".flow"), sez = document.getElementById("per-chi"), riga = sez.querySelector(".for-guida"), SEGNO = "crick-scelta", casa = /^(localhost|127\.)/.test(location.hostname), arrivo = !!(window.CrickLingua && CrickLingua.arrivo);
   const dopo = [...sez.parentElement.children].slice([...sez.parentElement.children].indexOf(sez) + 1).concat(document.querySelector(".foot") || []);
   const gia = () => { try { return !!localStorage.getItem(SEGNO); } catch (_) { return false; } };
-  let chiuso = !fermo && !location.hash && (casa && !arrivo || !gia()), ultimoNo = 0, ditoY = 0;
-  const primo = () => root.classList.contains("a-chiave"), fondo = () => Math.ceil(sez.getBoundingClientRect().bottom - flow.getBoundingClientRect().top);
+  let chiuso = !fermo && !window.CrickLibero && !location.hash && (casa && !arrivo || !gia()), ultimoNo = 0, ditoY = 0;
+  const primo = () => root.classList.contains("a-chiave"), fondo = () => Math.ceil(sez.getBoundingClientRect().bottom - flow.getBoundingClientRect().top + innerHeight * 0.24); // sotto resta un po' di spazio vuoto: ci si affaccia e la pagina torna su
   const misura = () => { if (chiuso && !primo()) { flow.style.maxHeight = `${fondo()}px`; if (!root.classList.contains("a-scelta")) { root.classList.add("a-scelta"); dopo.forEach((e) => { e.inert = true; }); } } };
   if (chiuso) { misura(); new ResizeObserver(misura).observe(sez.parentElement); const occhio = new MutationObserver(() => { if (!primo()) { occhio.disconnect(); misura(); } }); if (primo()) occhio.observe(root, { attributes: true, attributeFilter: ["class"] }); /* appena si apre la prima chiusura; una volta sola */ }
   function libera() {
@@ -111,7 +111,14 @@
     riga.textContent = T("Scegli la tua attività per andare avanti.", "Pick your business to keep going."); riga.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out" });
     tasti.forEach((b, i) => b.animate([{ scale: 1 }, { scale: 1.07 }, { scale: 1 }], { duration: 420, delay: i * 45, easing: "cubic-bezier(.4,0,.2,1)" }));
   };
-  const infondo = () => scrollY + innerHeight >= root.scrollHeight - 6;
+  addEventListener("crick-libero", libera); // tasto dello sviluppatore (chiave.js)
+  // il ritorno: chi scende oltre viene riportato alla domanda, al centro dello schermo. Si aspetta che il dito si alzi e che lo scroll si calmi
+  let dito = false, calmaT = 0; const centro = () => { const r = sez.getBoundingClientRect(); return Math.max(0, Math.round(r.top + scrollY + (r.height - innerHeight) / 2)); }, oltre = () => chiuso && !primo() && scrollY > centro() + 6;
+  const torna = () => { if (!oltre() || dito || (box && !box.hidden)) return; no(); const y = centro(); if (lenis) lenis.scrollTo(y, { duration: 1.15, easing: (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2), lock: true, force: true }); else scrollTo(0, y); };
+  const presto = () => { clearTimeout(calmaT); if (chiuso) calmaT = setTimeout(torna, 110); };
+  addEventListener("scroll", () => { if (oltre()) presto(); }, { passive: true });
+  addEventListener("touchstart", () => { dito = true; }, { passive: true }); ["touchend", "touchcancel"].forEach((n) => addEventListener(n, (e) => { dito = e.touches.length > 0; if (oltre()) presto(); }, { passive: true }));
+  const infondo = () => scrollY >= centro() - 6;
   addEventListener("wheel", (e) => { if (chiuso && e.deltaY > 0 && infondo()) no(); }, { passive: true });
   addEventListener("touchstart", (e) => { ditoY = e.touches[0] ? e.touches[0].clientY : 0; }, { passive: true });
   addEventListener("touchmove", (e) => { if (chiuso && e.touches[0] && ditoY - e.touches[0].clientY > 46 && infondo()) no(); }, { passive: true });

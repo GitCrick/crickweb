@@ -1884,18 +1884,19 @@ html .bolle.no .lingua { background: #62C4BC; } html .bolle.no .tema { backgroun
 /* ================================================================
    SORPRESA (sorpresa.js): i riquadrini delle attività e il video che ne esce
    ================================================================ */
-.for#per-chi { display: flex; flex-direction: column; justify-content: center; min-height: 86svh; padding-block: clamp(64px, 7vw, 110px) clamp(40px, 5vw, 80px); }
-.for#per-chi h2 { font-size: clamp(36px, 6vw, 100px); }
-.for#per-chi .for-guida { font-size: clamp(18px, 1.7vw, 25px); }
+.for#per-chi { display: flex; flex-direction: column; justify-content: center; min-height: 100svh; padding-block: clamp(28px, 4svh, 64px); }
+.for#per-chi h2 { font-size: clamp(36px, 7vw, 124px); }
+.for#per-chi .for-guida { font-size: clamp(18px, 1.9vw, 30px); }
 html.motion .for#per-chi + .method { padding-top: clamp(20px, 2vw, 32px); }
+html.a-scelta #metodo { visibility: hidden; }
 html.a-scelta .flow { overflow: hidden; overflow: clip; } /* la pagina finisce qui finché non si sceglie (sorpresa.js) */
-.attivita { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; max-width: 1400px; margin: clamp(26px, 3vw, 52px) auto 0; }
-.attivita .btn { padding: 0 clamp(32px, 3vw, 46px); height: clamp(68px, 5.8vw, 88px); font-size: clamp(20px, 1.7vw, 26px); background: #30333F; color: #F6F6FB; -webkit-tap-highlight-color: transparent; }
+.attivita { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(16px, 1.3vw, 24px); max-width: 1560px; margin: clamp(26px, 3vw, 52px) auto 0; }
+.attivita .btn { padding: 0 clamp(32px, 3.3vw, 58px); height: clamp(68px, 6.6vw, 112px); font-size: clamp(20px, 1.95vw, 33px); background: #30333F; color: #F6F6FB; -webkit-tap-highlight-color: transparent; }
 html.day .attivita .btn { background: #17181F; }
 html .attivita .btn.goccia.goccia { background: none; color: #F6F6FB; }
 @media (max-width: 760px) {
   .attivita { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .attivita .btn { height: 68px; padding: 0 8px; font-size: 17px; line-height: 1.1; }
+  .attivita .btn { height: clamp(54px, 8.8svh, 80px); padding: 0 8px; font-size: 17.5px; line-height: 1.1; }
   .attivita .btn:last-child { grid-column: 1 / -1; }
 }
 .sorpresa { --sotto: 124px; position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; color: #F4EEE2; font-family: "Manrope", sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -1945,3 +1946,8 @@ html[lang="en"] .sorpresa { --sotto: 176px; }
   .sor-video { flex: 0 1 auto; width: min(100vw, (100dvh - var(--sotto) - env(safe-area-inset-top)) * .5625); margin: 0 auto; }
   .sor-fine { padding: 0 14px; }
 }
+/* tasto dello sviluppatore (chiave.js): lo vede solo chi lo accende */
+.chiave { position: fixed; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 10001; display: flex; gap: 6px; }
+.chiave button { min-height: 44px; min-width: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #F4EEE2; color: #17181F; font: 700 14px "Manrope", sans-serif; cursor: pointer; opacity: .82; touch-action: manipulation; }
+.chiave .chiave-via { padding: 0; font-size: 20px; }
+.chiave button:hover { opacity: 1; }

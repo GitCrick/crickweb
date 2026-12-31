@@ -1,10 +1,11 @@
-/* PROVA 4: un telefono con le misure e il retro di un iPhone 18 Pro Max (senza marchio Apple: c'è il nostro), scarico. Accanto una goccia di materia liquida.
-   Da scarico sta dritto e lo schermo dice "Inserisci lo slime". Quando si prende la goccia si corica di tre quarti e mostra il buco di ricarica.
-   Se la si lascia sopra, la goccia si infila nel buco (finché entra la si può riprendere), il telefono torna di fronte e si accende. Dal buco resta appesa una goccia: tirandola, esce tutto e il telefono si spegne.
-   Fasi: "spento" -> "entra" -> "vivo" -> "tira" -> "spento". Lo schermo è sempre il rompicapo di schermi.js, anche quando il telefono gira; a ogni ingresso cambia la foto.
-   La goccia non attraversa mai il telefono: davanti() la fa passare davanti, e da appesa resta sempre fuori dal buco.
-   Le istruzioni escono dal telefono come notifiche (.nota). Il sito sotto resta chiuso finché non si completa un puzzle (chiudi / apri): chi l'ha già fatto, o ha "meno animazioni", lo trova aperto.
-   Misure: il telefono è largo 1,24 unità; x,y dello slime sono sullo schermo, z è quanto è vicino a chi guarda. window.CrickTel.hue e .k tingono le gocce di sfondo (script.js). */
+/* Un telefono con le misure e il retro di un iPhone 18 Pro Max (senza marchio Apple: c'è il nostro), scarico. Accanto, un cavo con il logo di Crick.
+   Da scarico sta dritto e lo schermo dice "Attacca il cavo". Quando si prende la spina si corica di tre quarti e mostra il buco di ricarica.
+   Se la si lascia sopra, la spina si infila (finché entra la si può riprendere), il telefono torna di fronte e si accende. Si può già usare: intanto la batteria in alto sale piano.
+   Al 100% il cavo si sfila, cade fuori dallo schermo e non c'è più: così scorrendo la pagina non si vede mai tagliato.
+   Fasi: "spento" -> "entra" -> "vivo". Lo schermo è sempre quello di schermi.js, anche quando il telefono gira.
+   La spina non attraversa mai il telefono: davanti() la fa passare davanti. (Prima c'era uno slime: per questo il file e la classe si chiamano slimo.)
+   Le istruzioni escono dal telefono come notifiche (.nota). Il sito sotto resta chiuso finché non si vince un gioco (chiudi / apri): chi l'ha già fatto, o ha "meno animazioni", lo trova aperto.
+   Misure: il telefono è largo 1,24 unità; x,y della spina sono sullo schermo, z è quanto è vicina a chi guarda. window.CrickTel.hue e .k tingono le gocce di sfondo (script.js). */
 (() => {
   const $ = (q) => document.querySelector(q), box = $(".tel"), hero = $(".hero"), cv = $(".tel-tela"), slimo = $(".slimo"), nota = $(".nota"), flow = $(".flow"), S9 = window.Schermi;
   if (!box || !cv || !S9) return;
@@ -16,7 +17,7 @@
 
   const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const FS = `precision highp float;
-uniform vec2 cen; uniform float unit, t, poss, luce, day, vic; uniform mat3 rot; uniform vec3 off, cA, cB; uniform vec4 bT, bS, S, V, N, K, sat[2]; uniform sampler2D pic, nic; uniform vec4 nB; uniform vec3 nC; uniform float nY; // nB = centro e mezze misure della notifica, nC = angoli, quanto sporge, quanto si vede
+uniform vec2 cen; uniform float unit, t, poss, luce, day, vic; uniform mat3 rot; uniform vec3 off, cA, cB; uniform vec4 bT, bS, S; uniform sampler2D pic, nic; uniform vec4 nB; uniform vec3 nC; uniform float nY; // nB = centro e mezze misure della notifica, nC = angoli, quanto sporge, quanto si vede
 const vec3 H = vec3(${HX}, ${HY}, .072); const float D = ${D}., FI = .024;
 float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
 float rr(vec2 p, vec2 h, float r){ vec2 q = abs(p) - h + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
@@ -32,15 +33,6 @@ float tel(vec3 q){
   d = smin(d, ext(rialzo(q.xy), q.z + H.z, .038, .022), .022);                                                   // rialzo delle fotocamere, un pezzo solo con la scocca
   d = min(d, ext(min(length(q.xy - L0), min(length(q.xy - L1), length(q.xy - L2))) - .143, q.z + H.z, .066, .015)); // gli anelli degli obiettivi
   return max(d, -max(buco(q), q.y + H.y - .15));                                                                 // il buco di ricarica e scavato davvero
-}
-float sli(vec3 p){
-  vec3 o = p - S.xyz, al = V.xyz * dot(o, V.xyz); o = al / V.w + (o - al) * sqrt(V.w);
-  float n = sin(o.x * 3.6 + t * 1.1) * sin(o.y * 3.1 - t * .8) + .7 * sin(o.z * 4. + o.y * 2.6 + t * .9);
-  float d = (length(o) - S.w * (1. + .075 * n)) * .74;
-  for (int i = 0; i < 2; i++) if (sat[i].w > .003) d = smin(d, length(p - sat[i].xyz) - sat[i].w, .15);
-  if (K.w < 2.) d = -smin(-d, -(dot(vec3(rot[0].y, rot[1].y, rot[2].y), p - off) + H.y + .004 - K.w), .07);   // il fondo del telefono lo ferma: ci si schiaccia contro, dentro passa solo il filo
-  if (N.w > .003) { vec3 a = K.xyz - N.xyz, w = p - N.xyz, c = S.xyz - K.xyz, u = p - K.xyz; float h = clamp(dot(w, a) / max(dot(a, a), 1e-5), 0., 1.), m = clamp(dot(u, c) / max(dot(c, c), 1e-5), 0., 1.); d = smin(d, min(length(w - a * h), length(u - c * m)) - N.w * (1. - .5 * m), min(.13, S.w * .8 + .01)); }  // il filo che lo lega al buco
-  return d;
 }
 float marchio(vec2 u){ vec2 e = u.y > 0. ? vec2(.519, .534) : vec2(.487, -.564); float c = abs(atan(u.y, u.x)) < .82 ? length(u - e) : abs(length(u) - .745); return min(c - .2547, length(u - vec2(.785, -.07)) - .2286); }   // il logo vero di Crick
 // l'obiettivo: vetro nero, diaframma a lamelle e lente in fondo, che si sposta con lo sguardo
@@ -68,7 +60,8 @@ vec4 telefono(vec3 ro, vec3 rd, out float zt){
   zt = at; vec3 q = o + d * at; vec2 e = vec2(1., -1.) * max(.0014, .9 / unit);
   vec3 n = normalize(e.xyy * tel(q + e.xyy) + e.yyx * tel(q + e.yyx) + e.yxy * tel(q + e.yxy) + e.xxx * tel(q + e.xxx)), nw = n * rot, r = reflect(rd, nw);
   float l = max(dot(nw, normalize(vec3(-.45, .7, .6))), 0.), fr = pow(1. - max(dot(-rd, nw), 0.), 4.), ev = env(r), aa = px * 1.2;
-  float fronte = (q.y + H.y) / (2. * H.y) - poss * 1.16 + .10 + .022 * sin(q.x * 9. + t * 3.) + .02 * sin(q.x * 17. - t * 4.), mk = poss <= 0. ? 0. : poss >= 1. ? 1. : 1. - smoothstep(-.03, .03, fronte), bordo = poss > 0. && poss < 1. ? exp(-fronte * fronte * 260.) : 0.;
+  float fronte = (q.y + H.y) / (2. * H.y) - poss * 1.16 + .10 + .022 * sin(q.x * 9. + t * 3.) + .02 * sin(q.x * 17. - t * 4.), sg = length(vec3(q.x, q.y + .30, (q.z + H.z) * 3.));
+  float mk = poss <= 0. ? 0. : poss >= 1. ? 1. : 1. - smoothstep(-.03, .03, fronte), bordo = poss > 0. && poss < 1. ? exp(-fronte * fronte * 260.) : 0.;
   vec3 tin = mix(cA, cB, smoothstep(-1.4, 1.4, q.y + q.x * .8)), g;
   // scocca: spenta e alluminio grafite, opaco, accesa e metallo colorato
   vec3 spenta = vec3(.205, .210, .222) * (.42 + .75 * l + .55 * ev), accesa = mix(vec3(.90), tin, .82) * (.27 + .44 * l + .80 * ev) + .05 * ev;
@@ -101,27 +94,11 @@ vec4 telefono(vec3 ro, vec3 rd, out float zt){
     if (n.y < -.6) {
       float ax = abs(q.x), c = (ax - .235) / .052, id = floor(c + .5), gr = length(vec2((c - id) * .052, q.z)) - .0145; if (id >= 0. && id < 5.) g = mix(g, g * .10, 1. - smoothstep(-aa, aa, gr));
       g = mix(g, g * .45, (1. - smoothstep(-aa, aa, abs(length(vec2(ax - .168, q.z)) - .0125) - .003)));
-      g += luceB * exp(-max(bu, 0.) * 26.) * vic * 1.1; g = mix(g, vec3(.55) * (.3 + ev), 1. - smoothstep(.004, .004 + aa, abs(bu)));
+      g += luceB * exp(-max(bu, 0.) * 26.) * vic * 1.1; g = mix(g, vec3(.30) * (.3 + ev), 1. - smoothstep(.004, .004 + aa, abs(bu)));
     }
     if (bu < .003 && q.y > -H.y + .003) { float f = (q.y + H.y) / .15; g = vec3(.02) + g * .15 * (1. - f) + luceB * vic * (.25 + .75 * f); if (rr(q.xz, vec2(.066, .008), .008) < 0. && f > .6) g += .12; }
   }
   g += tin * bordo * 1.1 * (n.z > .6 ? smoothstep(-FI * 1.5, -FI * .5, d2) : 1.);   // sullo schermo no: lì sale già il liquido
-  return vec4(clamp(g, 0., 1.), 1.) * cov;
-}
-vec4 goccia(vec3 ro, vec3 rd, out float zt){
-  zt = 1e3; float z = max(D - max(max(S.z, K.z), N.z) - S.w * 1.7 - .35, 1.), best = 9., at = z; bool on = false;
-  for (int i = 0; i < 44; i++) { float k = sli(ro + rd * z); if (k < best) { best = k; at = z; } if (k < .0012) { on = true; break; } z += k * .92; if (z > D + 1.6) break; }
-  float px = at / (D * unit), cov = on ? 1. : 1. - smoothstep(0., px * 1.5, best); if (cov <= 0.) return vec4(0.);
-  zt = at; vec3 p = ro + rd * at; vec2 e = vec2(.003, -.003);
-  vec3 n = normalize(e.xyy * sli(p + e.xyy) + e.yyx * sli(p + e.yyx) + e.yxy * sli(p + e.yxy) + e.xxx * sli(p + e.xxx));
-  float nv = max(dot(-rd, n), 0.), fr = pow(1. - nv, 3.), ev = env(reflect(rd, n)); vec3 rf = refract(rd, n, .74), o = (p - S.xyz) / max(S.w, .16) + rf * .95;
-  // dentro: nastri di colore che scorrono piano, visti attraverso la curva della goccia
-  o += .38 * vec3(sin(o.y * 2.2 + t * .5), sin(o.z * 2.4 + o.x * 1.7 - t * .42), sin(o.x * 2.1 + t * .36));
-  float h = .5 + .5 * sin(o.x * 1.25 - o.y * 1.9 + o.z * .8 + t * .22), na = pow(.5 + .5 * sin(o.x * 2.9 + o.y * 2.3 - o.z * 2. - t * .35), 4.);
-  vec3 c = arco(h), g = c * (.34 + .52 * nv) + mix(c, vec3(1.), .55) * na * .34;
-  g += c * 1.05 * pow(max(dot(n, normalize(vec3(.50, -.62, .42))), 0.), 3.);                                   // la luce che lo attraversa e si raccoglie dalla parte opposta
-  g *= 1. - .34 * (1. - smoothstep(0., .35, nv)) * (1. - day); g += ev * (.10 + .80 * fr) + (.5 + .5 * cos(6.283 * (nv * 1.1 + vec3(0., .33, .67)) + t * .3)) * fr * .34;
-  g = mix(g, g * .86 + .16, day);
   return vec4(clamp(g, 0., 1.), 1.) * cov;
 }
 // la notifica: una lastra di vetro staccata dallo schermo. Cinque fette vicine le danno lo spessore
@@ -136,11 +113,50 @@ vec4 lastra(vec3 ro, vec3 rd, out float zt){
   }
   return c * vec4(vec3(luce), 1.);
 }
+
+uniform mat3 oR; uniform vec4 C[22]; uniform float passo, scorso;   // oR = dal mondo alla spina, C = 22 punti lungo il cavo: x, y, mezza larghezza, lunghezza fin lì
+float ogg(vec3 q){   // spina: punta d'acciaio, corpo chiaro, collarino
+  float a = ext(rr(q.xz, vec2(.080, .0245), .0245), q.y - .035, .075, .006), b = ext(rr(q.xz, vec2(.128, .056), .054), q.y + .165, .145, .022), c = ext(length(q.xz) - mix(.0375, .056, smoothstep(-.47, -.30, q.y)), q.y + .385, .090, .010) * .9;
+  return min(min(a, b), c);
+}
+vec4 solido(vec3 ro, vec3 rd, out float zt){
+  zt = 1e3; if (S.w < .01) return vec4(0.); vec3 o = oR * (ro - S.xyz) / S.w, d = oR * rd; float B = .52, bb = dot(o, d), cc = dot(o, o) - B * B, di = bb * bb - cc; if (di < 0.) return vec4(0.);
+  float z = max(-bb - sqrt(di), 0.), fine = -bb + sqrt(di), best = 9., at = z; bool on = false;
+  for (int i = 0; i < 60; i++) { float k = ogg(o + d * z); if (k < best) { best = k; at = z; } if (k < .0009) { on = true; break; } z += k; if (z > fine) break; }
+  float px = at * S.w / (D * unit) / S.w, cov = on ? 1. : 1. - smoothstep(0., px * 1.3, best); if (cov <= 0.) return vec4(0.);
+  zt = at * S.w; vec3 q = o + d * at; vec2 e = vec2(1., -1.) * .0016;
+  vec3 n = normalize(e.xyy * ogg(q + e.xyy) + e.yyx * ogg(q + e.yyx) + e.yxy * ogg(q + e.yxy) + e.xxx * ogg(q + e.xxx)), nw = n * oR, r = reflect(rd, nw), g;
+  float l = max(dot(nw, normalize(vec3(-.45, .7, .6))), 0.), fr = pow(1. - max(dot(-rd, nw), 0.), 4.), ev = env(r), aa = px * 1.2;
+  g = vec3(.957, .933, .886) * (.30 + .62 * l + .26 * ev);                                           // panna di Crick, satinata
+  if (q.y > -.019) { g = vec3(.62, .63, .66) * (.25 + .5 * l + .95 * ev); g *= 1. - .85 * (1. - smoothstep(-aa, aa, rr(q.xz, vec2(.062, .010), .010))) * step(.5, n.y); }
+  else if (q.y < -.300) g = vec3(.20, .20, .225) * (.4 + .8 * l + .4 * ev) * (1. - .42 * smoothstep(.2, .9, sin(q.y * 210.)) * step(q.y, -.325));
+  else { float m = marchio(vec2(q.x * sign(n.z), q.y + .175) / .058) * .058; if (abs(n.z) > .5) g = mix(g, arco(.5 - q.x * 3. + .25 * sin(t)) * (.75 + .35 * l), 1. - smoothstep(-aa, aa, m)); }
+  g += arco(.62) * exp(-pow((q.y + .032) * 90., 2.)) * vic * .8;                                       // un filo di luce attorno alla punta
+  g = mix(g, g * .92 + .05, day); return vec4(clamp(g, 0., 1.), 1.) * cov;
+}
+uniform vec3 B0, B1, B2, B3;   // la curva vera, 4 punti nello spazio
+vec3 curva(float k){ float j = 1. - k; return j * j * j * B0 + 3. * j * j * k * B1 + 3. * j * k * k * B2 + k * k * k * B3; }
+vec4 cavo(vec2 u, vec3 rd, out float zt){   // tondo, rivestito di tessuto: due fili che si incrociano e il colore che cammina verso il telefono
+  zt = 1e3; float m = 1e3, k = 0., R = 1., z = 0.; vec2 w = vec2(0.), dir = vec2(0., 1.);
+  for (int i = 0; i < 22; i++) { float q = float(i) / 21.; vec2 e = u - C[i].xy; float h = dot(e, e) / (C[i].z * C[i].z); if (h < m) { m = h; k = q; } }
+  for (int i = 0; i < 5; i++) { vec3 a = curva(k), b = curva(min(k + .004, 1.004)); vec2 x = a.xy * D / (D - a.z), v = (b.xy * D / (D - b.z) - x) / .004; dir = v; k = clamp(k + clamp(dot(u - x, v) / max(dot(v, v), 1e-6), -.05, .05), 0., 1.); }   // si scivola lungo la curva fino al punto piu' vicino
+  vec3 p = curva(k); float f = D / (D - p.z); w = u - p.xy * f; R = passo * f; w /= R; m = length(w); dir = normalize(dir);
+  float aa = 1.2 / (unit * R), cov = 1. - smoothstep(1. - aa, 1. + aa, m); if (cov <= 0.) return vec4(0.);
+  float nz = sqrt(max(1. - m * m, 0.)); zt = (D - p.z - passo * nz) / max(-rd.z, .1);
+  float ff = k * 21., len = 0.; for (int i = 0; i < 21; i++) if (ff >= float(i)) len = mix(C[i].w, C[i + 1].w, clamp(ff - float(i), 0., 1.));
+  float of = clamp(w.x * dir.y - w.y * dir.x, -1., 1.), an = asin(of); vec3 n = normalize(vec3(w, nz + .02));
+  float l = max(dot(n, normalize(vec3(-.45, .7, .6))), 0.), dt = smoothstep(2.2, 1., 170. * 2. / unit), tr = sin(len * 120. + an * 4.) * sin(len * 120. - an * 4.) * mix(.45, 1., dt), pu = pow(.5 + .5 * sin(len * 7. + t * (2.2 + 2.5 * poss)), 10.);
+  vec3 c = arco(.5 + .5 * sin(len * 1.5 + t * .5)), g = c * (.20 + .70 * l) * (.88 + .20 * tr) * (.62 + .38 * nz) + mix(c, vec3(1.), .5) * pu * (.10 + .50 * poss) * nz + .16 * pow(max(dot(reflect(vec3(0., 0., -1.), n), normalize(vec3(-.4, .75, .5))), 0.), 10.);
+  return vec4(clamp(g, 0., 1.), 1.) * cov;
+}
 bool den(vec2 u, vec4 b){ return u.x > b.x && u.x < b.y && u.y > b.z && u.y < b.w; }
 void main(){
   vec2 u = (gl_FragCoord.xy - cen) / unit; bool a = den(u, bT), b = den(u, bS); gl_FragColor = vec4(0.); if (!a && !b) return;
   vec3 ro = vec3(0., 0., D), rd = normalize(vec3(u, -D)); float zt = 1e3, zs = 1e3; vec4 T = vec4(0.), G = vec4(0.);
-  if (a) { T = telefono(ro, rd, zt); float zl; vec4 L = lastra(ro, rd, zl); if (L.a > 0.) { T = L + T * (1. - L.a); zt = min(zt, zl); } } if (b) G = goccia(ro, rd, zs);
+  if (a) { T = telefono(ro, rd, zt); float zl; vec4 L = lastra(ro, rd, zl); if (L.a > 0.) { T = L + T * (1. - L.a); zt = min(zt, zl); } }
+  if (b) G = solido(ro, rd, zs);
+  if (b) { float zc; vec4 L = cavo(u, rd, zc); if (L.a > 0.) { if (zc < zs) { G = L + G * (1. - L.a); zs = zc; } else G = G + L * (1. - G.a); } }
+  G *= 1. - scorso * (1. - smoothstep(0., .45 * unit, gl_FragCoord.y));   // scorrendo, il cavo sfuma verso il bordo: mai un taglio netto
   gl_FragColor = zs < zt ? G + T * (1. - G.a) : T + G * (1. - T.a);
 }`;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
@@ -149,7 +165,7 @@ void main(){
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.error("telefono:", gl.getShaderInfoLog(fs)); flat(); return; }
   gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = {}; "cen unit t poss luce day vic rot off cA cB bT bS S V N K sat pic nic nB nC nY".split(" ").forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
+  const U = {}; "cen unit t poss luce day vic rot off cA cB bT bS S pic nic nB nC nY oR C passo scorso B0 B1 B2 B3".split(" ").forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
   const tela = document.createElement("canvas"); tela.width = S9.W; tela.height = S9.H; const g2 = tela.getContext("2d", { alpha: false });
   const trama = (n) => { const x = gl.createTexture(); gl.activeTexture(n ? gl.TEXTURE1 : gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, x); [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]].forEach(([a, b]) => gl.texParameteri(gl.TEXTURE_2D, a, b)); return x; };
   trama(1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, S9.lastra); trama(0); gl.uniform1i(U.pic, 0); gl.uniform1i(U.nic, 1);
@@ -227,12 +243,13 @@ void main(){
   const dopo = () => [...hero.parentElement.children].filter((e) => e !== hero && !e.classList.contains("flow-bg")).concat($(".foot") || []);
   const misura = () => { if (chiuso) flow.style.maxHeight = `${Math.ceil(hero.offsetTop + hero.offsetHeight)}px`; };
   const gia = () => { try { return !!localStorage.getItem(SEGNO); } catch (_) { return false; } };
-  if (!still && !location.hash && (casa && !arrivo || !gia())) { chiuso = true; root.classList.add("a-chiave"); dopo().forEach((e) => { e.inert = true; }); misura(); new ResizeObserver(misura).observe(hero); }
+  if (!still && !window.CrickLibero && !location.hash && (casa && !arrivo || !gia())) { chiuso = true; root.classList.add("a-chiave"); dopo().forEach((e) => { e.inert = true; }); misura(); new ResizeObserver(misura).observe(hero); }
   const apri = () => {
     try { localStorage.setItem(SEGNO, "1"); } catch (_) { /* memoria bloccata: vale solo per questa visita */ }
     if (!chiuso) return; chiuso = false; root.classList.remove("a-chiave"); flow.style.maxHeight = ""; dopo().forEach((e) => { e.inert = false; });
     if (window.ScrollTrigger) ScrollTrigger.refresh();
   };
+  addEventListener("crick-libero", apri); // tasto dello sviluppatore (chiave.js)
   const no = () => { // qualcuno prova a scendere: il telefono si scuote e lo spiega
     if (!chiuso || root.classList.contains("intro-on") || $(".loader.loader-on") || grab || pezzo || fase === "entra") return; const n = performance.now(); if (n - ultimoNo < 1800) return; ultimoNo = n;
     roV += 1.7; incV += 1.1; colpoV += 0.6; detto = detto.startsWith("chiuso") ? "" : detto; if (fase === "spento") S9.chiama(); else say(G.schermo === "blocco" ? "chiusoB" : "chiusoG");
@@ -249,33 +266,29 @@ void main(){
   let a = still ? Math.PI * 2 : 0, v = 0, goal = still ? 1 : 0, drag = null, wait = 0, now = -1, moved = false, m = 0, mv = 0, colpo = 0, colpoV = 0;
   let fase = still ? "vivo" : "spento", born = still ? 1 : 0, da = 0, pl = still ? 1 : 0, seen = true, last = 0, slow = 0, mx = 0, my = 0, tx = 0, ty = 0;
   const G = S9.gioco; if (!chiuso) G.ricorda(); let RR = [1, 0, 0, 0, 1, 0, 0, 0, 1], OF = [0, 0, 0], pezzo = false, fermo = 0, colpetto = 0; // rompicapo
-  let inc = 0, incV = 0, incT = 0, ro = 0, roV = 0; const b = { x: 0, y: -HY, z: 0, vx: 0, vy: 0, vz: 0 }; // inc = telefono in verticale, ro = dondolio di lato, b = la goccia appesa, nello spazio vero
+  let inc = 0, incV = 0, incT = 0, ro = 0, roV = 0; // inc = telefono in verticale, ro = dondolio di lato
   let acceso = still, sT = still ? 9 : 0, siteT = still ? 2.2 : 0, alza = 0, luce = 1, dipinto = -1; // schermo
-  // slime: x,y sullo schermo, z verso chi guarda, r grandezza, st allungamento, d direzione, n = grossezza del filo che lo lega al buco
-  const s = { x: -3, y: 0, z: 0.3, vx: 0, vy: 0, r: 0, R: 0.36, st: 1, stv: 0, dx: 0, dy: 1, dz: 0, hx: -2, hy: 0, n: 0, da: null }, code = [[0, 0], [0, 0]];
+  // spina: x,y sullo schermo, z verso chi guarda, r = quanto è già comparsa, R = misura, hx,hy = il suo posto
+  const s = { x: -3, y: 0, z: 0.3, vx: 0, vy: 0, r: 0, R: 0.36, hx: -2, hy: 0, da: null };
   let ultimo = [0, 0, 9], grab = null, posto = null, sguardo = [0, 0], placed = false, vic = 0, P = [0, -HY, 0], A = [0, -1, 0], Pu = [0, -HY], Tu = [0, 0];
   let scale = small() ? Math.min(devicePixelRatio || 1, 2) : 1.5, unit = 200, cx = 0, cy = 0, hr = cv.getBoundingClientRect();
-  const cA = [...G.tinta.c], cB = [...G.tinta.c2], satA = new Float32Array(8);
+  const RAG = 0.50, MIS = 0.92, CARICA = 9000; // spina: raggio e misura a riposo. CARICA = quanto ci mette la batteria, in millesimi
+  let ok = 0, sc = 0, Qo = [0, 0, 0, 1], attaccato = 0, cade = 0, via = still; const corda = new Float32Array(88), cl = [0, 0, 0, 0, 0, 0, 0]; // ok = quanto è allineata al telefono, cade = da quanto si è staccata, via = caduta: non c'è più, cl = la pancia del cavo che resta indietro
+  const cA = [...G.tinta.c], cB = [...G.tinta.c2];
   const Tel = window.CrickTel = { hue: cA, k: 0, gira: (n = 1) => { if (fase !== "vivo") return; goal += n; wait = 0; if (still) { a = goal * TAU; frame(performance.now()); } } };
 
-  /* ---------- slime: prendere, trascinare, lasciare, tirare fuori ---------- */
+  /* ---------- spina: prendere, trascinare, lasciare ---------- */
   const punto = (e) => [(e.clientX - hr.left - cx) / unit, -(e.clientY - hr.top - cy) / unit];
   const vicino = (x, y) => { const ax = Tu[0] - Pu[0], ay = Tu[1] - Pu[1], h = clamp(0, 1, ((x - Pu[0]) * ax + (y - Pu[1]) * ay) / (ax * ax + ay * ay || 1)); return Math.hypot(x - Pu[0] - ax * h, y - Pu[1] - ay * h); }; // distanza dalla sagoma del telefono
   const entra = () => {
     if (fase !== "spento") return; const k = (D - s.z) / D;
     fase = "entra"; da = 0; grab = null; slimo.classList.remove("preso"); s.da = [s.x * k, s.y * k, s.z]; say("");
   };
-  const stacca = (preso) => { // la goccia è uscita: il telefono si spegne
-    fase = "spento"; da = 0; numeri(false); pausa = false; avvicina(0); hero.classList.remove("tel-vivo"); a -= Math.round(a / TAU) * TAU; goal = 0; drag = null; box.classList.remove("preso"); colpoV = 2.2;
-    if (navigator.vibrate && preso) try { navigator.vibrate(16); } catch (_) { /* non tutti i telefoni lo permettono */ }
-    say(preso ? "tieni" : "");
-  };
   slimo.addEventListener("pointerdown", (e) => {
     e.stopPropagation(); if (e.button) return;
-    if (fase === "entra" && s.r > 0.05) { fase = "spento"; da = 0; hero.classList.remove("tel-vivo"); } // sta ancora entrando: la si riprende e l'animazione si annulla
-    else if (fase === "entra") { fase = "vivo"; s.x = Pu[0]; s.y = Pu[1]; s.z = P[2]; } // è già dentro: la si tira fuori dal buco
-    const p = punto(e), vivo = fase === "vivo"; grab = { ox: s.x - p[0], oy: s.y - p[1], x: s.x, y: s.y, go: 0, sx: e.clientX, sy: e.clientY, h: [] };
-    slimo.setPointerCapture(e.pointerId); slimo.classList.add("preso"); if (vivo) { fase = "tira"; drag = null; } else say("tieni");
+    if (fase === "entra" && da < 1) { fase = "spento"; da = 0; } else if (fase !== "spento") return; // sta ancora entrando: la si riprende. Dopo il clac resta attaccata finché è carico
+    const p = punto(e); grab = { ox: s.x - p[0], oy: s.y - p[1], x: s.x, y: s.y, go: 0, sx: e.clientX, sy: e.clientY, h: [] };
+    slimo.setPointerCapture(e.pointerId); slimo.classList.add("preso"); say("tieni");
   });
   slimo.addEventListener("pointermove", (e) => {
     if (!grab) return; const p = punto(e), n = performance.now();
@@ -286,7 +299,6 @@ void main(){
   const resta = (x, y) => { const px = s.R * unit * 1.15, X = clamp(px, hr.width - px, cx + x * unit), Y = clamp(Math.max(90, scrollY + 90) + px * 0.6, Math.max(200, Math.min(hr.height, scrollY + innerHeight) - px), cy - y * unit); posto = [X / hr.width, Y / hr.height]; };
   const lascia = (e) => {
     if (!grab) return; const g = grab; grab = null; slimo.classList.remove("preso");
-    if (fase === "tira") { if (g.go < 8) { s.vx = -2; s.vy = -3; stacca(false); } else if (Math.hypot(g.x - Pu[0], g.y - Pu[1]) > 0.62) { stacca(false); resta(g.x, g.y); } else { fase = "vivo"; da = 2; wait = 0; } return; } // solo toccata: esce da sola. Strappo veloce: conta dove è arrivato il dito. Tirata poco: torna dentro
     if (g.go < 8) { if (e.type === "pointerup") entra(); return; } // basta toccarlo: ci va da solo
     const f = g.h[0], u = g.h[g.h.length - 1], dt = u ? (u[0] - f[0]) / 1000 : 0;
     if (dt > 0.01 && performance.now() - u[0] < 80) { s.vx = clamp(-14, 14, (u[1] - f[1]) / dt); s.vy = clamp(-14, 14, (u[2] - f[2]) / dt); }
@@ -296,7 +308,7 @@ void main(){
     if (e.type === "pointerup" && (sopra || Math.min(vicino(s.x, s.y), vicino(g.x, g.y), vicino(s.x + s.vx * 0.2, s.y + s.vy * 0.2)) < 0.62 || (sp > 2.4 && verso > 0.75))) entra(); else { resta(g.x + s.vx * 0.1, g.y + s.vy * 0.1); S9.chiama(); }
   };
   slimo.addEventListener("pointerup", lascia); slimo.addEventListener("pointercancel", lascia);
-  slimo.addEventListener("click", (e) => { e.stopPropagation(); if (e.detail) return; if (fase === "spento") entra(); else if (fase === "vivo") { s.vx = -2; s.vy = -3; stacca(false); } }); // tastiera: Invio lo fa entrare e uscire
+  slimo.addEventListener("click", (e) => { e.stopPropagation(); if (!e.detail && fase === "spento") entra(); }); // tastiera: Invio la attacca
   addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; sguardo = punto(e); } }, { passive: true });
 
   /* ---------- il dito sul vetro: dal punto dello schermo vero al punto dello schermo del telefono, anche se è inclinato ---------- */
@@ -343,7 +355,10 @@ void main(){
   const inGioco = () => fase === "vivo" && now === 0 && !still && siteT > 0.2;
   box.addEventListener("touchstart", (e) => { if (e.touches.length !== 1 || still || fase === "entra") return; const p = vetro(e.touches[0]); if (p && (G.suNota(p[0], p[1]) || (inGioco() && G.sente(p[0], p[1])))) e.preventDefault(); }, { passive: false }); // con un pezzo sotto al dito la pagina non scorre
   box.addEventListener("wheel", (e) => { const p = !still && !e.ctrlKey && vetro(e); if (!p || !G.suNota(p[0], p[1])) return; if (chiuso) { e.preventDefault(); e.stopPropagation(); } nascondi(); }, { passive: false }); // con la rotella o il trackpad sulla notifica: via anche lei
-  const vaiGiu = () => { const l = document.querySelector('.hero-actions a[href="#esempi"]'); if (l) l.click(); };
+  const vaiGiu = () => { // dalla notifica si scende piano: parte e arriva morbido
+    const m = document.getElementById("esempi"); if (!m) return; if (typeof lenis === "undefined" || !lenis) { m.scrollIntoView(); return; }
+    lenis.resize(); lenis.scrollTo(m, { duration: 2, easing: (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2) });
+  };
 
   /* ---------- telefono acceso: dito e mouse, uno a uno; al rilascio finisce il giro dalla parte della spinta ---------- */
   box.addEventListener("pointerdown", (e) => {
@@ -407,10 +422,10 @@ void main(){
     const r = seen ? box.getBoundingClientRect() : null; if (!r || r.bottom < -80) return;
     const go = !$(".loader.loader-on") && !root.classList.contains("intro-on"), t = still ? 0 : ms / 1000, mob = small(); // si parte quando il caricamento ha finito
     size();
-    if (!placed) { placed = true; s.x = s.hx - 0.6; s.y = s.hy + 4; code.forEach((c) => { c[0] = s.x; c[1] = s.y; }); }
+    if (!placed) { placed = true; s.x = s.hx - 0.6; s.y = s.hy + 4; }
     if (go && born < 1) born = Math.min(1, born + dt / 1.5);
     if (!still && born >= 1) { slow = raw > 24 && raw < 200 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 20 && scale > 1.25) { scale = Math.max(1.25, scale - 0.25); slow = 0; } }
-    if (R0 && (fase === "entra" || fase === "tira" || da < 1.4 || Math.abs(v) > 0.4 || grab || drag)) R0.sveglia(500); // quando si muove davvero, ritmo pieno // se il dispositivo fatica, meno nitido
+    if (R0 && (fase === "entra" || (cade > 0 && !via) || da < 1.4 || Math.abs(v) > 0.4 || grab || drag)) R0.sveglia(500); // quando si muove davvero, ritmo pieno // se il dispositivo fatica, meno nitido
     da += dt; const k = 1 - Math.exp(-dt * 3.5); mx += (tx - mx) * k; my += (ty - my) * k;
 
     if (drag) v *= Math.exp(-dt * 7); // dito fermo: il giro si spegne
@@ -427,67 +442,54 @@ void main(){
     fermo += ((now === 0 && !G.fatto && fase === "vivo" ? 1 : 0) - fermo) * k; // mentre si gioca sta quasi fermo e quasi di fronte
     const A1 = ramp(pl), vivo = A1 * (1 - clamp(0, 1, m)), out = clamp(0, 1, -(r.top - innerHeight * 0.05) / innerHeight), me = clamp(-0.05, 1.05, m);
     const fronte = qm(qm(qa(2, mix(0, -0.045, A1) + Math.sin(t * 0.45) * 0.012 * vivo + ro * vivo), qa(0, mix(0.02, 0.03, A1) + ((Math.sin(t * 0.55 + 1) * 0.03 + my * 0.30) * (1 - 0.75 * fermo) + inc) * vivo + tocco.y * 0.05 - out * 0.5 - colpo * 0.25)), qa(1, a + mix(-0.13, 0.20 - 0.13 * fermo, A1) + (Math.sin(t * 0.7) * 0.05 + mx * 0.34) * (1 - 0.8 * fermo) * vivo + tocco.x * 0.075 + colpo * 0.12));
-    const giu = qm(qa(0, -(mob ? 0.86 : 0.92) + my * 0.12 + Math.sin(t * 0.8) * 0.02), qa(2, (mob ? -0.42 : -0.62) + mx * 0.1)), R = matr(qs(fronte, giu, me));
-    const off = [(mob ? -0.22 : -0.14) * me, (mob ? 0.16 : 0.12) * me - 3.4 * (1 - ease(born)) - colpo * 0.05, (mob ? 0.5 : 0.7) * me - 0.09 * tocco.z], suS = (q) => { const f = D / (D - q[2]); return [q[0] * f, q[1] * f]; };
+    const giu = qm(qa(0, -(mob ? 0.86 : 0.92) + my * 0.12 + Math.sin(t * 0.8) * 0.02), qa(2, (mob ? -0.16 : -0.62) + mx * 0.1)), R = matr(qs(fronte, giu, me));
+    const off = [(mob ? 0 : -0.14) * me, (mob ? 0.30 : 0.12) * me - 3.4 * (1 - ease(born)) - colpo * 0.05, (mob ? 0.5 : 0.7) * me - 0.09 * tocco.z], suS = (q) => { const f = D / (D - q[2]); return [q[0] * f, q[1] * f]; };
     RR = R; OF = off; A = [-R[1], -R[4], -R[7]]; P = [0, 1, 2].map((i) => off[i] + A[i] * HY); Pu = suS(P); Tu = suS([0, 1, 2].map((i) => off[i] - A[i] * HY * 0.45)); // P = il buco, A = verso dove guarda
 
     /* ---- le fasi ---- */
-    const orl = 0.052; let W = null;
+    let W = null;
     if (fase === "entra") {
-      // 1) si porta davanti al buco  2) si assottiglia e scorre dentro
-      const u = ramp(da / 0.55), p = clamp(0, 1, (da - 0.62) / 1.0), rr = s.R * 0.74 * Math.cbrt(1 - ramp(p)), dist = rr * mix(1.5, 0.82, ramp((da - 0.5) / 0.4)) + 0.05 * (1 - p); // il volume cala costante, come acqua in un imbuto
-      W = [0, 1, 2].map((i) => mix(s.da[i], P[i] + A[i] * dist, u)); W[2] += Math.sin(u * Math.PI) * 0.22; s.r = p >= 1 ? 0 : s.r + (Math.max(0.02, rr) - s.r) * (1 - Math.exp(-dt * 26)); s.n = da > 0.5 && p < 1 ? orl * Math.min(1, (da - 0.5) / 0.15) : 0;
+      // 1) si porta davanti al buco  2) si infila, clac: il telefono si accende e comincia a caricarsi
+      const u = ramp(da / 0.55), p = clamp(0, 1, (da - 0.62) / 0.42), dist = 0.32 * (1 - p * p * (1.6 - 0.6 * p));
+      W = [0, 1, 2].map((i) => mix(s.da[i], P[i] + A[i] * dist, u)); W[2] += Math.sin(u * Math.PI) * 0.22; s.r = s.R;
       const f = D / (D - W[2]); s.x = W[0] * f; s.y = W[1] * f; s.z = W[2]; s.vx = s.vy = 0;
-      if (!acceso && da > 0.95) { acceso = true; G.azzera(); if (G.schermo === "blocco") nuovoCodice(); incV -= 1.2; sT = siteT = 0; luce = 1; if (navigator.vibrate) try { navigator.vibrate([14, 60, 24]); } catch (_) { /* non tutti i telefoni lo permettono */ } }
-      if (da > 1.7) { hero.classList.add("tel-vivo"); if (scrollY < 60) avvicina(taglia()); } // lo slime è dentro: il telefono si accende e viene vicino
-      if (da > 3.05) { fase = "vivo"; da = 0; wait = 0; s.x = Pu[0]; s.y = Pu[1]; b.x = P[0]; b.y = P[1]; b.z = P[2]; b.vx = b.vy = b.vz = 0; s.r = 0; if (G.schermo === "blocco") numeri(true); else say(chiuso ? "casa" : "libera"); }
-    } else if (fase === "vivo") {
-      // la goccia appesa ha un peso: il telefono si muove, lei resta indietro, dondola e si allunga. Se il telefono gira, la forza la butta in fuori
-      const nasce = still ? 0 : ease(da / 1.1), fuori = Math.min(0.17, v * v * 0.0034), gx = A[0] * 0.3, gy = A[1] * 0.3 - 0.7, gz = A[2] * 0.3, gl2 = Math.hypot(gx, gy, gz), lu = 0.118 * nasce;
-      const T = [P[0] + gx / gl2 * lu + Math.sin(a) * fuori, P[1] + gy / gl2 * lu + fuori * 0.35, P[2] + gz / gl2 * lu + Math.cos(a) * fuori];
-      for (let i = 0, h = dt / 3; i < 3; i++) ["x", "y", "z"].forEach((c, j) => { const V = "v" + c; b[V] += (150 * (T[j] - b[c]) - 4.4 * b[V]) * h; b[c] += b[V] * h; });
-      let dx = b.x - P[0], dy = b.y - P[1], dz = b.z - P[2]; const l = Math.hypot(dx, dy, dz) || 1, mxl = 0.40; if (l > mxl) { b.x = P[0] + dx / l * mxl; b.y = P[1] + dy / l * mxl; b.z = P[2] + dz / l * mxl; }
-      const q = visto([b.x, b.y, b.z]), sotto = -HY - q[1], basso = Math.max(sotto, s.r * 0.92 + 0.012 * nasce), lat = Math.hypot(q[0], q[2]), kl = Math.min(1, basso * 1.15 / (lat || 1)); // sempre sotto al bordo e mai troppo di lato: così non entra nel telefono
-      if (basso > sotto + 1e-5 || kl < 1) { const w = mondo([q[0] * kl, -HY - basso, q[2] * kl]); ["x", "y", "z"].forEach((c, j) => { b["v" + c] += clamp(-3, 3, (w[j] - b[c]) / Math.max(dt, 0.008)) * 0.5; b[c] = w[j]; }); }
-      W = [b.x, b.y, b.z]; const f = D / (D - b.z); s.x = b.x * f; s.y = b.y * f; s.z = b.z; s.vx = b.vx; s.vy = b.vy;
-      s.r += (0.080 * nasce - s.r) * (1 - Math.exp(-dt * 16)); s.n = orl * (0.58 - 0.2 * clamp(0, 1, (l - 0.12) / 0.26)) * nasce;
-    } else if (fase === "tira") {
-      // quando la si tira cresce, e oltre un certo punto si stacca
-      for (let i = 0, h = dt / 2, w = 24; i < 2; i++) { s.vx += (w * w * (grab.x - s.x) - 1.3 * w * s.vx) * h; s.vy += (w * w * (grab.y - s.y) - 1.3 * w * s.vy) * h; s.x += s.vx * h; s.y += s.vy * h; }
-      const d = Math.hypot(s.x - Pu[0], s.y - Pu[1]), q = clamp(0, 1, (d - 0.14) / 0.54), f = (D - s.z) / D; incV += (Pu[1] - s.y) * 1.1 * dt; roV += (s.x - Pu[0]) * 5 * dt; // tirando, si porta dietro il telefono
-      s.r += (mix(0.084, s.R * 0.96, ramp(q)) - s.r) * (1 - Math.exp(-dt * 16)); s.z += (P[2] + 0.5 * q - s.z) * (1 - Math.exp(-dt * 10)); s.n = orl * (1 - 0.35 * q);
-      b.x = s.x * f; b.y = s.y * f; b.z = s.z; b.vx = s.vx; b.vy = s.vy; b.vz = 0; // se la si lascia, riparte da qui e torna su a molla
-      if (fase === "tira" && q >= 1) stacca(true);
-    } else {
-      s.n = 0; s.r += (s.R * (born > 0.25 ? 1 : 0) * (grab ? 0.8 : 1) - s.r) * k * 2.2; s.z += ((grab ? mix(0.4, P[2] + 0.12, clamp(0, 1, m)) : 0.25) - s.z) * k * 2;
+      if (!acceso && da > 1.04) { acceso = true; attaccato = ms; colpoV += 1.9; G.azzera(); if (G.schermo === "blocco") nuovoCodice(); incV -= 0.4; sT = siteT = 0; luce = 1; if (navigator.vibrate) try { navigator.vibrate([14, 60, 24]); } catch (_) { /* non tutti i telefoni lo permettono */ } }
+      if (da > 1.7) { hero.classList.add("tel-vivo"); if (scrollY < 60) avvicina(taglia()); } // il telefono si accende e viene vicino
+      if (da > 3.05) { fase = "vivo"; da = 0; wait = 0; if (G.schermo === "blocco") numeri(true); else say(chiuso ? "casa" : "libera"); }
+    } else if (fase === "vivo") { W = [...P]; s.x = Pu[0]; s.y = Pu[1]; s.z = P[2]; }
+    else {
+      s.r += (s.R * (born > 0.25 ? 1 : 0) * (grab ? 0.8 : 1) - s.r) * k * 2.2; s.z += ((grab ? mix(0.4, P[2] + 0.12, clamp(0, 1, m)) : 0.25) - s.z) * k * 2;
       let gx = s.hx + Math.sin(t * 0.55) * 0.045, gy = s.hy + Math.sin(t * 0.9) * 0.06, w = 5, z = 0.62;
-      // finché il sito è chiuso si fa notare: gira nel suo spazio e ogni tanto si lancia verso il buco del telefono, poi torna. Col mouse sopra si ferma
+      // si fa notare: gira nel suo spazio e ogni tanto si lancia verso il buco del telefono, poi torna. Col mouse sopra si ferma
       invito += ((fase === "spento" && chiuso && !grab && born >= 1 && !sopraS ? 1 : 0) - invito) * k;
       if (invito > 0.01) { const c = (t % 4.8) - 2.2, l = c > 0 && c < 1.9 ? Math.sin(c / 1.9 * Math.PI) ** 2 * invito : 0; gx += Math.sin(t * 1.1) * 0.09 * invito; gy += Math.sin(t * 1.5) * 0.24 * invito; gx = mix(gx, Pu[0], l * 0.5); gy = mix(gy, Pu[1], l * 0.5); if (l > 0.02 && R0) R0.sveglia(120); }
       if (grab) { gx = grab.x; gy = grab.y; w = 22; z = 0.72; }
       else if (tx) { const ex = sguardo[0] - s.hx, ey = sguardo[1] - s.hy, f = 0.16 * Math.exp(-Math.hypot(ex, ey) * 0.8); gx += ex * f; gy += ey * f; } // si sporge un po' verso il cursore
       for (let i = 0, h = dt / 2; i < 2; i++) { s.vx += (w * w * (gx - s.x) - 2 * z * w * s.vx) * h; s.vy += (w * w * (gy - s.y) - 2 * z * w * s.vy) * h; s.x += s.vx * h; s.y += s.vy * h; }
     }
-    const su = (fase === "entra" && da > 0.8) || fase === "vivo" || fase === "tira"; pl = clamp(0, 1, pl + (su ? dt / 1.25 : -dt / 0.75)); if (still) pl = 1;
+    if (acceso && !via) { // intanto che si gioca la batteria sale piano. Al 100% il cavo si sfila e cade; se si scorre prima, se ne va subito
+      const c = clamp(0, 1, (ms - attaccato) / CARICA), va = fase === "vivo" && (ms - attaccato > CARICA + 600 || scrollY > 12);
+      if (va || cade) { if (!cade) { colpoV -= 0.9; roV += 0.5; if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) { /* non tutti i telefoni lo permettono */ } } cade += dt; const q = 0.25 * ramp(cade / 0.18) + 4 * Math.max(0, cade - 0.12) ** 2; W = [P[0] + A[0] * q * 0.4, P[1] - q, P[2] + A[2] * q * 0.4]; if (cade > 1.3) via = true; }
+      S9.batteria(cade ? 1 : mix(0.04, 1, c), 1 - ramp((cade - 0.5) / 0.6));
+    }
+    const su = (fase === "entra" && da > 0.8) || fase === "vivo"; pl = clamp(0, 1, pl + (su ? dt / 1.25 : -dt / 0.75)); if (still) pl = 1;
     const vicT = fase === "entra" ? 1 : fase === "spento" ? (grab ? clamp(0.18, 1, 1.35 - Math.hypot(s.x - Pu[0], s.y - Pu[1])) * (0.8 + 0.2 * Math.sin(t * 5)) : 0.5 + 0.18 * Math.sin(t * 2.2)) : 0.5; vic += (vicT - vic) * k * 1.6;
 
-    /* ---- forma dello slime ---- */
-    const serveSu = fase === "vivo" || (fase === "entra" && (da > 0.62 || s.r < 0.02)) ? 0 : davanti(s.x, s.y, s.z, s.r * 1.14); // davanti al telefono, mai attraverso
+    /* ---- la spina: dov'è, come è girata, e il suo cavo ---- */
+    const serveSu = fase === "vivo" || (fase === "entra" && da > 0.62) ? 0 : davanti(s.x, s.y, s.z, RAG * sc * (fase === "spento" ? 0.8 : 0.25)); // davanti al telefono, mai attraverso
     alza += (serveSu - alza) * (1 - Math.exp(-dt * (serveSu > alza ? 30 : 9)));
     if (!W || (fase !== "vivo" && alza > 0.002)) { const z = s.z + alza, f = (D - z) / D; W = [s.x * f, s.y * f, z]; }
-    const lS = visto(W), sopra = fase === "tira" ? ramp((lS[1] + HY + 0.10) / 0.22) : 0, gomito = mondo([clamp(-HX + 0.1, HX - 0.1, lS[0] * 0.5), -HY - 0.075, 0.15]), K = [0, 1, 2].map((i) => mix(mix(P[i], W[i], 0.15), gomito[i], sopra)); // tirandola in su, il filo gira attorno al bordo
-    const sp = Math.hypot(s.vx, s.vy); let ax = 0, ay = 1, az = 0, to = 1 + Math.min(0.5, sp * 0.06) + (sp < 1 ? Math.sin(t * 1.3) * 0.05 : 0);
-    if (sp > 0.6) { ax = s.vx / sp; ay = s.vy / sp; }
-    if (fase === "vivo") { const ex = b.x - P[0], ey = b.y - P[1], ez = b.z - P[2], l = Math.hypot(ex, ey, ez) || 1; ax = ex / l; ay = ey / l; az = ez / l; to = clamp(0.8, 1.7, 1.12 + (l - 0.118) * 2.6); }
-    else if (fase === "entra") { [ax, ay, az] = A; to = 1 + 0.16 * ramp(da / 0.6); }
-    else if (grab && fase === "spento") { const ex = P[0] - W[0], ey = P[1] - W[1], ez = P[2] - W[2], l = Math.hypot(ex, ey, ez) || 1, f = ramp(1.5 - l * 1.1); if (f > 0.02) { ax = ex / l; ay = ey / l; az = ez / l; to += 0.38 * f; } } // vicino al buco si protende
-    if (ax * s.dx + ay * s.dy + az * s.dz < 0) { ax = -ax; ay = -ay; az = -az; }
-    s.stv += (120 * (to - s.st) - 13 * s.stv) * dt; s.st = clamp(0.7, 1.8, s.st + s.stv * dt);
-    const kd = 1 - Math.exp(-dt * 11); s.dx += (ax - s.dx) * kd; s.dy += (ay - s.dy) * kd; s.dz += (az - s.dz) * kd; const dl = Math.hypot(s.dx, s.dy, s.dz) || 1;
-    code.forEach((c, i) => { // due gocce che gli girano intorno, si staccano e tornano
-      const an = t * (0.42 + i * 0.2) + i * 2.7, rag = s.R * (1.22 + 0.26 * Math.sin(t * 0.6 + i * 2)), f = 1 - Math.exp(-dt * (9 - i * 2.5)); c[0] += (W[0] + Math.cos(an) * rag - c[0]) * f; c[1] += (W[1] + Math.sin(an) * rag - c[1]) * f;
-      const intero = fase === "spento" ? clamp(0, 1, s.r / s.R * 2 - 1) : fase === "entra" ? 1 - ramp(da / 0.3) : 0; satA.set([c[0], c[1], W[2] + 0.1 * Math.sin(an * 1.3), s.R * [0.2, 0.13][i] * intero], i * 4);
-    });
+    const T = fase === "spento" ? (grab ? 0.8 * clamp(0, 1, m) : 0) : 1; ok += (T - ok) * (1 - Math.exp(-dt * (fase === "spento" ? 6 : 10))); if (fase === "entra") ok = Math.max(ok, ramp((da - 0.05) / 0.5)); if (fase === "vivo") ok = 1;
+    const sb = clamp(-0.5, 0.5, s.vx * 0.10), ri = qm(qa(2, -0.62 + Math.sin(t * 0.7) * 0.07 - sb), qa(1, 0.45 + Math.sin(t * 0.55) * 0.35)); // a riposo galleggia e gira piano; se la si porta in giro si inclina dalla parte in cui va
+    Qo = qs(ri, qs(fronte, giu, me), ramp(ok)); if (cade) Qo = qm(Qo, qa(2, -0.35 * cade)); sc = via ? 0 : mix(s.R / 0.40 * MIS, 1, ramp(ok)) * (fase === "spento" ? clamp(0, 1, s.r / (s.R * 0.7)) : 1);
+    if (!via) { // il cavo: esce dritto dalla spina e scende oltre il bordo, con una curva sola. La pancia ha un peso e arriva dopo
+      const O = matr(Qo), die = [-O[1], -O[4], -O[7]], giuU = -(hr.height - cy) / unit - 0.15, p0 = W.map((w, i) => w + die[i] * 0.42 * sc), y3 = Math.min(giuU, p0[1] - 0.35), lu = clamp(0.22, 1.0, (p0[1] - y3) * 0.45);
+      const p1 = p0.map((w, i) => w + die[i] * lu), p3 = [mix(mob ? -HX - 0.42 : s.hx * 0.92, Pu[0] - 0.12, 0.5 * ramp(ok)), y3, 0], T2 = [mix(p3[0], p1[0], 0.35) + 0.06, y3 + lu * 0.9, p1[2] * 0.4];
+      for (let i = 0; i < 3; i++) { if (!cl[6]) cl[i] = T2[i]; cl[i + 3] += (46 * (T2[i] - cl[i]) - 6.5 * cl[i + 3]) * dt; cl[i] += cl[i + 3] * dt; } cl[6] = 1; const p2 = [cl[0], cl[1], cl[2]];
+      [p0, p1, p2, p3].forEach((q, i) => gl.uniform3f(U["B" + i], ...q));
+      let q0 = null, L = 0; for (let i = 0; i < 22; i++) { const k = i / 21, j = 1 - k, q = [0, 1, 2].map((c) => j * j * j * p0[c] + 3 * j * j * k * p1[c] + 3 * j * k * k * p2[c] + k * k * k * p3[c]), f = D / (D - q[2]); if (q0) L += Math.hypot(q[0] - q0[0], q[1] - q0[1], q[2] - q0[2]); q0 = q; corda.set([q[0] * f, q[1] * f, 0.0345 * Math.max(0.05, sc) * f, L], i * 4); }
+      gl.uniform4fv(U.C, corda); gl.uniformMatrix3fv(U.oR, false, matr(Qo));
+    }
 
     /* ---- schermo ---- */
     const n = 0; // un solo schermo: girando il telefono resta quello
@@ -503,16 +505,16 @@ void main(){
     /* ---- riquadri: si calcola solo dove c'è qualcosa ---- */
     const bT = [9, -9, 9, -9], bS = [9, -9, 9, -9], piu = (b, x, y, z, ra) => { const f = D / (D - z), X = x * f, Y = y * f, q = ra * f; b[0] = Math.min(b[0], X - q); b[1] = Math.max(b[1], X + q); b[2] = Math.min(b[2], Y - q); b[3] = Math.max(b[3], Y + q); };
     for (let i = 0; i < 8; i++) { const x = (i & 1 ? 1 : -1) * 0.66, y = (i & 2 ? 1 : -1) * 1.32, z = i & 4 ? 0.30 : -0.15; piu(bT, off[0] + R[0] * x + R[1] * y + R[2] * z, off[1] + R[3] * x + R[4] * y + R[5] * z, off[2] + R[6] * x + R[7] * y + R[8] * z, 0.02); }
-    if (s.r > 0.01) { piu(bS, W[0], W[1], W[2], s.r * 1.75 + 0.06); if (s.n) { piu(bS, P[0], P[1], P[2], 0.16); piu(bS, ...K, 0.16); } for (let i = 0; i < 2; i++) if (satA[i * 4 + 3] > 0.003) piu(bS, satA[i * 4], satA[i * 4 + 1], satA[i * 4 + 2], satA[i * 4 + 3] + 0.1); }
+    if (sc > 0.01) { piu(bS, W[0], W[1], W[2], RAG * sc + 0.05); for (let i = 0; i < 22; i++) { const x = corda[i * 4], y = corda[i * 4 + 1], q = corda[i * 4 + 2] * 1.3; bS[0] = Math.min(bS[0], x - q); bS[1] = Math.max(bS[1], x + q); bS[2] = Math.min(bS[2], y - q); bS[3] = Math.max(bS[3], y + q); } }
 
-    gl.uniformMatrix3fv(U.rot, false, R); gl.uniform3f(U.off, ...off); gl.uniform4f(U.bT, ...bT); gl.uniform4f(U.bS, ...bS); gl.uniform4fv(U.sat, satA);
-    ultimo = W; gl.uniform4f(U.S, ...W, s.r); gl.uniform4f(U.V, s.dx / dl, s.dy / dl, s.dz / dl, s.st); gl.uniform4f(U.N, P[0] - A[0] * 0.03, P[1] - A[1] * 0.03, P[2] - A[2] * 0.03, s.n); gl.uniform4f(U.K, ...K, fase === "entra" && da > 0.55 ? 3 * (1 - ramp((da - 0.55) / 0.22)) * 0.5 : fase === "vivo" ? 0 : fase === "tira" ? 2.5 * sopra : 9);
+    gl.uniformMatrix3fv(U.rot, false, R); gl.uniform3f(U.off, ...off); gl.uniform4f(U.bT, ...bT); gl.uniform4f(U.bS, ...bS);
+    ultimo = W; gl.uniform4f(U.S, ...W, sc); gl.uniform1f(U.passo, 0.0345 * Math.max(0.05, sc)); gl.uniform1f(U.scorso, clamp(0, 1, scrollY / 40));
     gl.uniform2f(U.cen, cx * scale, cv.height - cy * scale); gl.uniform1f(U.unit, unit * scale); gl.uniform1f(U.t, t % 600); gl.uniform1f(U.poss, A1); gl.uniform1f(U.luce, clamp(0, 1, luce)); gl.uniform1f(U.vic, vic); gl.uniform1f(U.day, root.classList.contains("day") ? 1 : 0);
     gl.uniform3fv(U.cA, cA.map((q) => q / 255)); gl.uniform3fv(U.cB, cB.map((q) => q / 255));
     if (born > 0) gl.drawArrays(gl.TRIANGLES, 0, 3);
-    // il tasto vero segue lo slime; su PC la scritta sta sotto di lui, sul telefono è ferma sotto al telefono
-    const largo = fase === "vivo" || fase === "tira" || (fase === "entra" && s.r < 0.05) ? 76 : Math.max(76, s.R * unit * 2.3), via = still;
-    slimo.style.translate = `${(cx + s.x * unit).toFixed(1)}px ${(cy - s.y * unit).toFixed(1)}px`; slimo.style.setProperty("--g", `${largo.toFixed(0)}px`); if (slimo.hidden !== via) slimo.hidden = via;
+    // il tasto vero segue la spina; attaccata, non si prende più
+    const largo = Math.max(76, s.R * unit * 2.3), nascosto = still || fase === "vivo" || (fase === "entra" && da > 1);
+    slimo.style.translate = `${(cx + s.x * unit).toFixed(1)}px ${(cy - s.y * unit).toFixed(1)}px`; slimo.style.setProperty("--g", `${largo.toFixed(0)}px`); if (slimo.hidden !== nascosto) slimo.hidden = nascosto;
   }
   const loop = (ms) => { requestAnimationFrame(loop); ritardo = ms - prec; prec = ms; if (ms - last < (R0 ? R0.giro() : 10.5)) return; frame(ms); }; // il ritmo lo decide CrickRitmo (slime.js)
   cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); flat(); apri(); seen = false; });
